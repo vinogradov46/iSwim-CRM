@@ -3,6 +3,7 @@ import { rpc, supabase, phonePretty, phoneE164, balanceState, gname, todayISO, t
 import { useLoad, Loading, Err, Pill, Sheet, Chips, toast } from '../ui'
 import TrialDates from './TrialDates'
 import ChildCard from './ChildCard'
+import FixList from './FixList'
 import Groups from './Groups'
 
 const STATUS: [string, string][] = [['active', 'Занимаются'], ['trial', 'Пробные'], ['reserve', 'Резерв'], ['left', 'Ушли'], ['lost', 'Не дошли']]
@@ -13,14 +14,18 @@ export default function Children({ me }: { me: Me }) {
   const [card, setCard] = useState<string | null>(null)
   const [add, setAdd] = useState(false)
   const [groups, setGroups] = useState(false)
+  const [fix, setFix] = useState(false)
+  const fixN = useLoad(() => (me.role !== 'coach' ? rpc<any[]>('fix_list') : Promise.resolve([])), [fix])
   const { data, error, reload } = useLoad(() => rpc<any[]>('search_children', { p_q: q, p_status: status, p_limit: 80 }), [q, status])
   const office = me.role !== 'coach'
+  if (fix) return <FixList onBack={() => setFix(false)} />
   if (groups) return <Groups me={me} onBack={() => { setGroups(false); reload() }} />
   return (
     <>
       {office && <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8 }}>
         <button className="btn" onClick={() => setAdd(true)}>+ Записать ребёнка</button>
         <button className="btn ghost" onClick={() => setGroups(true)}>Группы</button></div>}
+      {office && !!fixN.data?.length && <button className="btn ghost" onClick={() => setFix(true)}>Что исправить · {fixN.data.length}</button>}
       <input placeholder="Ребёнок, родитель или телефон" value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips options={STATUS} value={status} onChange={setStatus} />
       <Err e={error} />

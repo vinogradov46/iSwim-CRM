@@ -27,6 +27,7 @@ function Incoming({ me }: { me: Me }) {
   const [pay, setPay] = useState<{ child: string; b: any } | null>(null)
   const [pick, setPick] = useState<any | null>(null)
   const [split, setSplit] = useState<any | null>(null)
+  const [bulk, setBulk] = useState(false)
   const [q, setQ] = useState('')
   const found = useLoad(() => (pick && q.length >= 2 ? rpc<any[]>('search_children', { p_q: q, p_limit: 10 }) : Promise.resolve([])), [q, !!pick])
 
@@ -71,6 +72,7 @@ function Incoming({ me }: { me: Me }) {
       </label>
       <Err e={error} />
       <h2>Ждут разбора · {data?.length ?? '…'}</h2>
+      {!!data && data.filter(sure).length > 1 && <button className="btn" onClick={() => setBulk(true)}>Провести все однозначные ({data.filter(sure).length})</button>}
       {!data ? <Loading /> : (
         <div className="list">
           {data.length === 0 && <div className="row meta">Всё разобрано</div>}
@@ -100,9 +102,53 @@ function Incoming({ me }: { me: Me }) {
           ))}
         </div>
       )}
+      {bulk && data && <BulkSheet items={data.filter(sure)} onClose={(ok) => { setBulk(false); if (ok) reload() }} />}
       {split && <SplitSheet b={split} onClose={(ok) => { setSplit(null); if (ok) reload() }} />}
       {pay && <PaySheet childId={pay.child} me={me} incoming={{ id: pay.b.id, amount: Number(pay.b.amount), payer: pay.b.payer, lessons: pay.b.lessons }} onClose={(ok) => { setPay(null); if (ok) reload() }} />}
     </>
+  )
+}
+
+/** Платёж, который можно провести без раздумий: один кандидат, сумма по прайсу, не дубль уже внесённого вручную. */
+const sure = (b: any) => b.cands?.length === 1 && !!b.lessons && !(b.dupes?.length)
+
+function BulkSheet({ items, onClose }: { items: any[]; onClose: (ok: boolean) => void }) {
+  // совпадение по плательщику или ФИО родителя включено сразу; совпадение только по фамилии ребёнка нужно отметить самим
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(items.map((b) => [b.id, b.cands[0].tier <= 2])))
+  const [busy, setBusy] = useState(false)
+  const chosen = items.filter((b) => on[b.id])
+  const sum = chosen.reduce((a, b) => a + Number(b.amount), 0)
+  async function run() {
+    setBusy(true)
+    let ok = 0; const bad: string[] = []
+    for (const b of chosen) {
+      try {
+        const plan = (await rpc<any[]>('plan_from_amount', { p_amount: b.amount }))[0]
+        if (!plan) throw new Error('сумма не по прайсу')
+        await rpc('record_payment', { p_child: b.cands[0].child_id, p_amount: b.amount, p_method: 'epos', p_plan_type: plan.plan_type, p_lessons: plan.lessons, p_family_discount: plan.family_discount, p_bot_payment: b.id })
+        ok++
+      } catch (e: any) { bad.push(`${b.cands[0].child_name}: ${e.message}`) }
+    }
+    setBusy(false)
+    toast(bad.length ? `Проведено ${ok}, не вышло ${bad.length}: ${bad.slice(0, 2).join('; ')}` : `Проведено: ${ok}`)
+    onClose(ok > 0)
+  }
+  return (
+    <Sheet onClose={() => !busy && onClose(false)}>
+      <h2>Провести однозначные</h2>
+      <div className="note">Проверьте список. Платёж пройдёт как оплата EPOS за выбранного ребёнка, число занятий по сумме. Совпадения только по фамилии ребёнка отключены, включите их вручную, если уверены.</div>
+      <div className="list">
+        {items.map((b) => (
+          <label className="row" key={b.id} style={{ cursor: 'pointer' }}>
+            <input type="checkbox" checked={!!on[b.id]} onChange={(e) => setOn({ ...on, [b.id]: e.target.checked })} style={{ width: 22, height: 22, padding: 0, flex: 'none' }} />
+            <span className="grow cols"><span className="name">{b.cands[0].child_name}</span>
+              <span className="meta">{money(b.amount)} BYN · {b.lessons} {lw(b.lessons)} · {b.cands[0].reason}</span>
+              <span className="meta">плательщик: {b.payer}</span></span>
+          </label>
+        ))}
+      </div>
+      <button className="btn" disabled={busy || !chosen.length} onClick={run}>{busy ? 'Провожу…' : `Провести ${chosen.length} · ${money(sum)} BYN`}</button>
+    </Sheet>
   )
 }
 
