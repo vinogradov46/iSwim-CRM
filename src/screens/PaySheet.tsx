@@ -32,7 +32,7 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
   }
   const dtxt = dd ? ` − ${dd}% = ${money(suggest(plan, n, dd))} BYN` : ''
   const calc = plan === 'count' ? `${n} × ${money(perLesson(n))} = ${money(priceFor(n))} BYN${dtxt}`
-    : plan === 'trial' ? `Пробное: ${PRICE.trial} BYN${dtxt}` : plan === 'single' ? `Разовое: ${PRICE.single} BYN${dtxt}` : plan === 'annual' ? `Годовой: ${PRICE.annual} BYN в месяц${dtxt}, 8 занятий каждый месяц` : plan === 'gift' ? `Подарок: ${n} ${lw(n)}, бесплатно, действует 30 дней` : plan === 'event' ? 'Соревнования и прочее: не влияет на абонемент и остаток занятий' : 'Месяц: сумма вручную'
+    : plan === 'trial' ? `Пробное: ${PRICE.trial} BYN${dtxt}` : plan === 'single' ? `Разовое: ${PRICE.single} BYN${dtxt}` : plan === 'annual' ? `Годовой: ${PRICE.annual} BYN в месяц${dtxt}, 8 занятий каждый месяц` : plan === 'gift' ? `Подарок: ${n} ${lw(n)}, бесплатно, действует 60 дней` : plan === 'event' ? 'Соревнования и прочее: не влияет на абонемент и остаток занятий' : 'Месяц: сумма вручную'
   const a = parseFloat(amt.replace(',', '.'))
   const expected = suggest(plan, n, dd)
   const mismatch = incoming && canDisc(plan) && plan !== 'annual' && Math.abs(expected - a) > 0.5
