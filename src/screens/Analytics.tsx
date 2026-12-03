@@ -8,7 +8,7 @@ type A = {
   month: string; revenue: { branch: string; sum: number; cash: number | null; epos: number | null; n: number }[]; revenue_prev: number
   groups: G[]; debt: { n: number; lessons: number; sum: number; zero: number; top: { id: string; name: string; lessons: number; sum: number; group: string | null }[] }
   trials: { total: number; came: number; noshow: number; open: number; bought: number }
-  left: { n: number; reasons: { reason: string; n: number }[] }; totals: { active: number; reserve: number; trial: number }
+  left: { n: number; reasons: { reason: string; n: number }[] }; totals: { active: number; reserve: number; trial: number }; gifts?: { n: number; lessons: number }
 }
 const monthNow = () => todayISO().slice(0, 7)
 const pct = (a: number, b: number) => (b > 0 ? Math.round((100 * a) / b) : 0)
@@ -48,6 +48,8 @@ export default function Analytics() {
               <b>{money(r.sum)}</b>
             </div>))}
         </div>
+
+        {!!d.gifts?.n && <p className="note">🎁 Подарочных абонементов за месяц: {d.gifts.n}, всего {d.gifts.lessons} занятий. В выручку не входят.</p>}
 
         <h2>Пробные занятия</h2>
         <div className="stats three">

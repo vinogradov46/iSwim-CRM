@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { rpc, money, lw, perLesson, priceFor, PRICE, DISCOUNTS, type Me } from '../lib'
 import { Sheet, Err, toast } from '../ui'
 
-type Plan = 'count' | 'single' | 'trial' | 'month' | 'annual' | 'event'
+type Plan = 'count' | 'single' | 'trial' | 'month' | 'annual' | 'event' | 'gift'
 const REASONS = ['ЕПАМ', 'Второй ребёнок', 'Друг', 'Акция']
 const off = (b: number, d: number) => Math.round(b * (100 - d)) / 100
 /** Оплата: тренер — наличные в кассу, офис — EPOS (или из входящей оплаты) */
@@ -28,16 +28,22 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
   const dd = canDisc(plan) ? disc : 0
   function upd(p: Plan, k: number, d: number) {
     setPlan(p); setN(k); setDisc(d); setConfirmOdd(false); setErr(null)
-    if (!incoming) setAmt(p === 'month' || p === 'event' ? '' : String(suggest(p, k, d)))
+    if (!incoming) setAmt(p === 'month' || p === 'event' || p === 'gift' ? '' : String(suggest(p, k, d)))
   }
   const dtxt = dd ? ` − ${dd}% = ${money(suggest(plan, n, dd))} BYN` : ''
   const calc = plan === 'count' ? `${n} × ${money(perLesson(n))} = ${money(priceFor(n))} BYN${dtxt}`
-    : plan === 'trial' ? `Пробное: ${PRICE.trial} BYN${dtxt}` : plan === 'single' ? `Разовое: ${PRICE.single} BYN${dtxt}` : plan === 'annual' ? `Годовой: ${PRICE.annual} BYN в месяц${dtxt}, 8 занятий каждый месяц` : plan === 'event' ? 'Соревнования и прочее: не влияет на абонемент и остаток занятий' : 'Месяц: сумма вручную'
+    : plan === 'trial' ? `Пробное: ${PRICE.trial} BYN${dtxt}` : plan === 'single' ? `Разовое: ${PRICE.single} BYN${dtxt}` : plan === 'annual' ? `Годовой: ${PRICE.annual} BYN в месяц${dtxt}, 8 занятий каждый месяц` : plan === 'gift' ? `Подарок: ${n} ${lw(n)}, бесплатно, действует 30 дней` : plan === 'event' ? 'Соревнования и прочее: не влияет на абонемент и остаток занятий' : 'Месяц: сумма вручную'
   const a = parseFloat(amt.replace(',', '.'))
   const expected = suggest(plan, n, dd)
   const mismatch = incoming && canDisc(plan) && plan !== 'annual' && Math.abs(expected - a) > 0.5
 
   async function save() {
+    if (plan === 'gift') {
+      setBusy(true); setErr(null)
+      try { await rpc('give_gift', { p_child: childId, p_lessons: n, p_note: note.trim() || null }); toast(`Подарок записан: ${n} ${lw(n)}`); onClose(true) }
+      catch (e: any) { setErr(e.message); setBusy(false) }
+      return
+    }
     if (!(a > 0)) return setErr('Введите сумму больше нуля')
     if (office && dd > 0 && !reason.trim()) return setErr('Укажите причину скидки')
     if (plan === 'event' && !note.trim()) return setErr('Укажите, за что оплата (например: Соревнования 22.11)')
@@ -56,16 +62,16 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
       <h2>Оплата</h2>
       {incoming ? <p className="sub">EPOS {money(incoming.amount)} BYN{incoming.payer ? ` от ${incoming.payer}` : ''}</p>
         : me.role === 'coach' ? <p className="sub">Наличные в кассу</p>
-        : <div className="chips">{(['epos', 'cash'] as const).map((m) => <button key={m} className="chip" aria-pressed={method === m} onClick={() => setMethod(m)}>{m === 'epos' ? 'EPOS' : 'Касса'}</button>)}</div>}
+        : plan === 'gift' ? <p className="sub">Без оплаты, в выручку не входит</p> : <div className="chips">{(['epos', 'cash'] as const).map((m) => <button key={m} className="chip" aria-pressed={method === m} onClick={() => setMethod(m)}>{m === 'epos' ? 'EPOS' : 'Касса'}</button>)}</div>}
       <div><span className="lbl">Что оплачено</span>
         <div className="chips">
-          {([['count', 'Абонемент'], ['single', 'Разовое'], ['trial', 'Пробное'], ['annual', 'Годовой'], ['month', 'Месяц'], ['event', 'Соревнования / прочее']] as [Plan, string][]).map(([p, l]) =>
+          {([['count', 'Абонемент'], ['single', 'Разовое'], ['trial', 'Пробное'], ['annual', 'Годовой'], ['month', 'Месяц'], ['event', 'Соревнования / прочее'], ...(office && !incoming ? [['gift', '🎁 Подарок']] : [])] as [Plan, string][]).map(([p, l]) =>
             <button key={p} className="chip" aria-pressed={plan === p} onClick={() => upd(p, n, canDisc(p) ? disc : 0)}>{l}</button>)}
         </div></div>
-      {plan === 'count' && <div>
+      {(plan === 'count' || plan === 'gift') && <div>
         <span className="lbl">Сколько занятий</span>
         <div className="stepper"><button onClick={() => n > 1 && upd(plan, n - 1, disc)} aria-label="Меньше">−</button><output>{n} {lw(n)}</output><button onClick={() => n < 40 && upd(plan, n + 1, disc)} aria-label="Больше">+</button></div>
-        <div className="chips" style={{ marginTop: 8 }}>{[4, 5, 6, 7, 8, 9, 10, 12, 16].map((k) => <button key={k} className="chip" aria-pressed={n === k} onClick={() => upd(plan, k, disc)}>{k}</button>)}</div>
+        <div className="chips" style={{ marginTop: 8 }}>{(plan === 'gift' ? [2, 4, 6, 8, 10, 12] : [4, 5, 6, 7, 8, 9, 10, 12, 16]).map((k) => <button key={k} className="chip" aria-pressed={n === k} onClick={() => upd(plan, k, disc)}>{k}</button>)}</div>
         <p className="sub" style={{ marginTop: 6 }}>Абонемент действует 30 дней</p>
       </div>}
       {office && canDisc(plan) && <div><span className="lbl">Скидка</span>
@@ -74,12 +80,13 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
           <div className="chips" style={{ marginTop: 8 }}>{REASONS.map((r) => <button key={r} className="chip" aria-pressed={reason === r} onClick={() => setReason(reason === r ? '' : r)}>{r}</button>)}</div>
           <input style={{ marginTop: 8 }} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Причина скидки (обязательно)" aria-label="Причина скидки" />
         </>}</div>}
+      {plan === 'gift' && <div><label htmlFor="note">Комментарий</label><input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Победитель конкурса 10 лет iSwim" /></div>}
       {plan === 'event' && <div><label htmlFor="note">За что оплата</label><input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Соревнования 22.11" /></div>}
       <div className="calc">{calc}</div>
-      <div><label htmlFor="amt">{incoming ? 'Пришло, BYN' : 'К оплате, BYN'}</label><input id="amt" inputMode="decimal" value={amt} readOnly={!!incoming} onChange={(e) => { setAmt(e.target.value); setConfirmOdd(false) }} /></div>
+      {plan !== 'gift' && <div><label htmlFor="amt">{incoming ? 'Пришло, BYN' : 'К оплате, BYN'}</label><input id="amt" inputMode="decimal" value={amt} readOnly={!!incoming} onChange={(e) => { setAmt(e.target.value); setConfirmOdd(false) }} /></div>}
       {mismatch && <div className="warnbox">Пришло {money(a)}, а по прайсу {money(expected)}. Проверьте, что оплачено.</div>}
       <Err e={err} />
-      <button className="btn" disabled={busy} onClick={save}>{busy ? 'Сохраняем…' : `Записать · ${method === 'cash' ? 'касса' : 'EPOS'}`}</button>
+      <button className="btn" disabled={busy} onClick={save}>{busy ? 'Сохраняем…' : plan === 'gift' ? 'Выдать подарок' : `Записать · ${method === 'cash' ? 'касса' : 'EPOS'}`}</button>
       <button className="btn ghost" onClick={() => onClose(false)}>Отмена</button>
     </Sheet>
   )
