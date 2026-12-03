@@ -57,7 +57,9 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
       <div className="chips">
         <Pill c={st.c}>{st.t}</Pill>
         {c.plan_kind === 'annual' && c.annual_until && <Pill c="p-acc">Годовой до {dm(c.annual_until)}</Pill>}
-        {c.plan_kind === 'count' && c.sub_end && <Pill c="p-mut">Абонемент до {dm(c.sub_end)}</Pill>}
+        {c.plan_kind === 'count' && c.sub_end && (c.gift_left > 0
+          ? <>{c.lessons_left - c.gift_left > 0 && <Pill c="p-mut">Куплено: {c.lessons_left - c.gift_left}{c.bought_until ? ` до ${dm(c.bought_until)}` : ''}</Pill>}<Pill c="p-acc">🎁 Подарок: {c.gift_left} до {dm(c.gift_until)}</Pill></>
+          : <Pill c="p-mut">Абонемент до {dm(c.sub_end)}</Pill>)}
         {c.frozen_until && c.frozen_until > todayISO() && <Pill c="p-warn">Заморожен до {dm(c.frozen_until)}</Pill>}
         <Pill c={c.cert_until && c.cert_until >= todayISO() ? 'p-ok' : 'p-bad'}>{c.cert_until ? (c.cert_until >= '2090' ? 'Справка есть' : `Справка до ${dm(c.cert_until)}`) : 'Нет справки'}</Pill>
         {c.birth_date && <Pill c="p-mut">ДР {dm(c.birth_date)}.{c.birth_date.slice(0, 4)}</Pill>}
