@@ -23,16 +23,16 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
   const [confirmOdd, setConfirmOdd] = useState(false)
 
   const canDisc = (p: Plan) => p === 'count' || p === 'single' || p === 'trial' || p === 'annual'
-  const base = (p: Plan, k: number) => p === 'trial' ? PRICE.trial : p === 'single' ? PRICE.single * k : p === 'count' ? priceFor(k) : p === 'annual' ? PRICE.annual : 0
+  const base = (p: Plan, k: number) => p === 'trial' ? PRICE.trial : p === 'single' ? PRICE.single * k : p === 'count' ? priceFor(k) : p === 'annual' ? (k === 8 ? PRICE.annual : 0) : 0
   const suggest = (p: Plan, k: number, d: number) => (canDisc(p) ? off(base(p, k), d) : 0)
   const dd = canDisc(plan) ? disc : 0
   function upd(p: Plan, k: number, d: number) {
     setPlan(p); setN(k); setDisc(d); setConfirmOdd(false); setErr(null)
-    if (!incoming) setAmt(p === 'month' || p === 'event' || p === 'gift' ? '' : String(suggest(p, k, d)))
+    if (!incoming) setAmt(p === 'month' || p === 'event' || p === 'gift' || (p === 'annual' && k !== 8) ? '' : String(suggest(p, k, d)))
   }
   const dtxt = dd ? ` − ${dd}% = ${money(suggest(plan, n, dd))} BYN` : ''
   const calc = plan === 'count' ? `${n} × ${money(perLesson(n))} = ${money(priceFor(n))} BYN${dtxt}`
-    : plan === 'trial' ? `Пробное: ${PRICE.trial} BYN${dtxt}` : plan === 'single' ? `Разовое: ${n} × ${PRICE.single} = ${money(PRICE.single * n)} BYN${dtxt}` : plan === 'annual' ? `Годовой: ${PRICE.annual} BYN в месяц${dtxt}, 8 занятий каждый месяц` : plan === 'gift' ? `Подарок: ${n} ${lw(n)}, бесплатно, действует 60 дней` : plan === 'event' ? 'Соревнования и прочее: не влияет на абонемент и остаток занятий' : 'Месяц: сумма вручную'
+    : plan === 'trial' ? `Пробное: ${PRICE.trial} BYN${dtxt}` : plan === 'single' ? `Разовое: ${n} × ${PRICE.single} = ${money(PRICE.single * n)} BYN${dtxt}` : plan === 'annual' ? (n === 8 ? `Годовой: ${PRICE.annual} BYN в месяц${dtxt}, 8 занятий каждый месяц` : `Годовой: ${n} ${lw(n)} в месяц каждый месяц. Сумму введите вручную`) : plan === 'gift' ? `Подарок: ${n} ${lw(n)}, бесплатно, действует 60 дней` : plan === 'event' ? 'Соревнования и прочее: не влияет на абонемент и остаток занятий' : 'Месяц: сумма вручную'
   const a = parseFloat(amt.replace(',', '.'))
   const expected = suggest(plan, n, dd)
   const mismatch = incoming && canDisc(plan) && plan !== 'annual' && Math.abs(expected - a) > 0.5
@@ -52,7 +52,7 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
     try {
       if (plan === 'event') await rpc('record_event_payment', { p_child: childId, p_amount: a, p_method: method, p_note: note, p_bot_payment: incoming?.id ?? null })
       else await rpc('record_payment', { p_child: childId, p_amount: a, p_method: method, p_plan_type: plan,
-        p_lessons: plan === 'count' || plan === 'single' ? n : plan === 'annual' ? 8 : null, p_family_discount: false, p_bot_payment: incoming?.id ?? null,
+        p_lessons: plan === 'count' || plan === 'single' || plan === 'annual' ? n : null, p_family_discount: false, p_bot_payment: incoming?.id ?? null,
         p_discount: office ? dd : 0, p_discount_reason: office && dd ? reason : null })
       toast(`Записано: ${money(a)} BYN`); onClose(true)
     } catch (e: any) { setErr(e.message); setBusy(false) }
@@ -66,13 +66,13 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
       <div><span className="lbl">Что оплачено</span>
         <div className="chips">
           {([['count', 'Абонемент'], ['single', 'Разовое'], ['trial', 'Пробное'], ['annual', 'Годовой'], ['month', 'Месяц'], ['event', 'Соревнования / прочее'], ...(office && !incoming ? [['gift', '🎁 Подарок']] : [])] as [Plan, string][]).map(([p, l]) =>
-            <button key={p} className="chip" aria-pressed={plan === p} onClick={() => upd(p, p === 'single' ? 1 : p === 'count' && plan === 'single' ? 8 : n, canDisc(p) ? disc : 0)}>{l}</button>)}
+            <button key={p} className="chip" aria-pressed={plan === p} onClick={() => upd(p, p === 'single' ? 1 : p === 'annual' ? 8 : p === 'count' && (plan === 'single' || plan === 'annual') ? 8 : n, canDisc(p) ? disc : 0)}>{l}</button>)}
         </div></div>
-      {(plan === 'count' || plan === 'gift' || plan === 'single') && <div>
-        <span className="lbl">Сколько занятий</span>
+      {(plan === 'count' || plan === 'gift' || plan === 'single' || plan === 'annual') && <div>
+        <span className="lbl">{plan === 'annual' ? 'Занятий в месяц' : 'Сколько занятий'}</span>
         <div className="stepper"><button onClick={() => n > 1 && upd(plan, n - 1, disc)} aria-label="Меньше">−</button><output>{n} {lw(n)}</output><button onClick={() => n < 40 && upd(plan, n + 1, disc)} aria-label="Больше">+</button></div>
-        <div className="chips" style={{ marginTop: 8 }}>{(plan === 'single' ? [1, 2, 3, 4] : plan === 'gift' ? [2, 4, 6, 8, 10, 12] : [4, 5, 6, 7, 8, 9, 10, 12, 16]).map((k) => <button key={k} className="chip" aria-pressed={n === k} onClick={() => upd(plan, k, disc)}>{k}</button>)}</div>
-        <p className="sub" style={{ marginTop: 6 }}>{plan === 'single' ? 'Разовые занятия по 45 BYN, без скидки за количество. Действуют 30 дней' : 'Абонемент действует 30 дней'}</p>
+        <div className="chips" style={{ marginTop: 8 }}>{(plan === 'annual' ? [1, 2, 4, 8] : plan === 'single' ? [1, 2, 3, 4] : plan === 'gift' ? [2, 4, 6, 8, 10, 12] : [4, 5, 6, 7, 8, 9, 10, 12, 16]).map((k) => <button key={k} className="chip" aria-pressed={n === k} onClick={() => upd(plan, k, disc)}>{k}</button>)}</div>
+        <p className="sub" style={{ marginTop: 6 }}>{plan === 'single' ? 'Разовые занятия по 45 BYN, без скидки за количество. Действуют 30 дней' : plan === 'annual' ? 'Занятия начисляются 1 числа каждого месяца. Неиспользованные за месяц сгорают' : 'Абонемент действует 30 дней'}</p>
       </div>}
       {office && canDisc(plan) && <div><span className="lbl">Скидка</span>
         <div className="chips">{DISCOUNTS.map((d) => <button key={d} className="chip" aria-pressed={disc === d} onClick={() => upd(plan, n, d)}>{d ? `${d}%` : 'Без скидки'}</button>)}</div>
