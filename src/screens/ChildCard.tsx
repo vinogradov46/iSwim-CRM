@@ -28,6 +28,7 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
   const [trialDay, setTrialDay] = useState(addDays(1))
   const [subEnd, setSubEnd] = useState('')
   const [frUntil, setFrUntil] = useState('')
+  const [annN, setAnnN] = useState('')
   const [frWhy, setFrWhy] = useState('по заявлению')
   const [ed, setEd] = useState<{ full_name: string; birth_date: string; parent_name: string; phone: string; phone2: string } | null>(null)
   const sessions = useLoad(() => (mode === 'makeup' ? rpc<any[]>('sessions_on', { p_date: mkDay }) : Promise.resolve([])), [mode, mkDay])
@@ -147,6 +148,7 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
           {c.status === 'active' && <button className="btn sm ghost" onClick={() => act('to_reserve', {}, 'Переведён в резерв')}>В резерв</button>}
           {!gone && <>
             <button className="btn sm ghost" onClick={() => { setBal(String(c.lessons_left)); setWhy(''); setMode('balance') }}>Исправить остаток</button>
+            {c.plan_kind === 'annual' && <button className="btn sm ghost" onClick={() => { setAnnN(String(c.annual_monthly || 8)); setMode('annual_n') }}>Годовой: занятий в месяц</button>}
             {c.plan_kind === 'count' && <button className="btn sm ghost" onClick={() => { setSubEnd(c.sub_end || todayISO()); setMode('sub_end') }}>Срок абонемента</button>}
             {c.frozen_until && c.frozen_until > todayISO() ? <button className="btn sm ghost" onClick={() => act('unfreeze', {}, 'Заморозка снята')}>Снять заморозку</button>
               : <button className="btn sm ghost" onClick={() => { setFrUntil(addDays(14)); setMode('freeze') }}>Заморозить</button>}
@@ -164,6 +166,12 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
           <label htmlFor="why">Причина</label><input id="why" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="сверка с тренером, перерасчёт…" />
           <p className="note">Срок абонемента не меняется. Чтобы продлить срок — «Срок абонемента».</p>
           <div className="acts"><button className="btn sm" onClick={() => { const v = parseInt(bal, 10); if (isNaN(v) || !why.trim()) return toast('Укажите число и причину'); act('set_balance', c.sub_end ? { lessons: v, reason: why } : { lessons: v, reason: why, sub_start: todayISO(), sub_end: addDays(30) }, 'Остаток изменён') }}>Сохранить</button><button className="btn sm ghost" onClick={() => setMode(null)}>Отмена</button></div>
+        </div>}
+        {mode === 'annual_n' && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12 }}>
+          <p className="sub">Сейчас {c.annual_monthly || 8} {c.annual_monthly === 1 ? 'занятие' : 'занятий'} в месяц. Новое число начислят 1 числа. Остаток этого месяца — через «Исправить остаток».</p>
+          <div className="chips">{[1, 2, 4, 8].map((k) => <button key={k} className="chip" aria-pressed={annN === String(k)} onClick={() => setAnnN(String(k))}>{k}</button>)}</div>
+          <label htmlFor="annn">Или своё число</label><input id="annn" inputMode="numeric" value={annN} onChange={(e) => setAnnN(e.target.value)} />
+          <div className="acts"><button className="btn sm" onClick={() => { const v = parseInt(annN, 10); if (isNaN(v) || v < 1 || v > 16) return toast('Число от 1 до 16'); act('set_annual_monthly', { lessons: v }, 'Сохранено') }}>Сохранить</button><button className="btn sm ghost" onClick={() => setMode(null)}>Отмена</button></div>
         </div>}
         {mode === 'sub_end' && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12 }}>
           <label htmlFor="se">Абонемент действует до</label><input id="se" type="date" value={subEnd} onChange={(e) => setSubEnd(e.target.value)} />

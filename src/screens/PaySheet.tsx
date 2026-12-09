@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { rpc, money, lw, perLesson, priceFor, PRICE, DISCOUNTS, type Me } from '../lib'
+import { rpc, money, lw, perLesson, priceFor, PRICE, DISCOUNTS, todayISO, type Me } from '../lib'
 import { Sheet, Err, toast } from '../ui'
 
 type Plan = 'count' | 'single' | 'trial' | 'month' | 'annual' | 'event' | 'gift'
@@ -21,6 +21,7 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [confirmOdd, setConfirmOdd] = useState(false)
+  const [paidOn, setPaidOn] = useState('')
 
   const canDisc = (p: Plan) => p === 'count' || p === 'single' || p === 'trial' || p === 'annual'
   const base = (p: Plan, k: number) => p === 'trial' ? PRICE.trial : p === 'single' ? PRICE.single * k : p === 'count' ? priceFor(k) : p === 'annual' ? (k === 8 ? PRICE.annual : 0) : 0
@@ -53,7 +54,8 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
       if (plan === 'event') await rpc('record_event_payment', { p_child: childId, p_amount: a, p_method: method, p_note: note, p_bot_payment: incoming?.id ?? null })
       else await rpc('record_payment', { p_child: childId, p_amount: a, p_method: method, p_plan_type: plan,
         p_lessons: plan === 'count' || plan === 'single' || plan === 'annual' ? n : null, p_family_discount: false, p_bot_payment: incoming?.id ?? null,
-        p_discount: office ? dd : 0, p_discount_reason: office && dd ? reason : null })
+        p_discount: office ? dd : 0, p_discount_reason: office && dd ? reason : null,
+        p_paid_on: office && !incoming && paidOn && paidOn < todayISO() ? paidOn : null })
       toast(`Записано: ${money(a)} BYN`); onClose(true)
     } catch (e: any) { setErr(e.message); setBusy(false) }
   }
@@ -82,6 +84,8 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
         </>}</div>}
       {plan === 'gift' && <div><label htmlFor="note">Комментарий</label><input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Победитель конкурса 10 лет iSwim" /></div>}
       {plan === 'event' && <div><label htmlFor="note">За что оплата</label><input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Соревнования 22.11" /></div>}
+      {office && !incoming && plan !== 'gift' && plan !== 'event' && <div><label htmlFor="paidon">Дата оплаты</label><input id="paidon" type="date" max={todayISO()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+        <p className="sub" style={{ marginTop: 6 }}>{paidOn && paidOn < todayISO() ? `Оплата от ${paidOn.split('-').reverse().join('.')}: срок считается от этой даты, выручка идёт в тот месяц${method === 'cash' ? '. Наличные считаются уже сданными' : ''}` : 'Если оплатили раньше, укажите дату. Иначе оставьте пустой — будет сегодня'}</p></div>}
       <div className="calc">{calc}</div>
       {plan !== 'gift' && <div><label htmlFor="amt">{incoming ? 'Пришло, BYN' : 'К оплате, BYN'}</label><input id="amt" inputMode="decimal" value={amt} readOnly={!!incoming} onChange={(e) => { setAmt(e.target.value); setConfirmOdd(false) }} /></div>}
       {mismatch && <div className="warnbox">Пришло {money(a)}, а по прайсу {money(expected)}. Проверьте, что оплачено.</div>}
