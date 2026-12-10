@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { rpc, supabase, hm, gshort, type Me } from '../lib'
+import { rpc, supabase, hm, gshort, isScoped, type Me } from '../lib'
 import { useLoad, Loading, Err, Sheet, Pill, toast } from '../ui'
 import GroupJournal from './GroupJournal'
 
@@ -15,7 +15,7 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
   const [edit, setEdit] = useState<G | 'new' | null>(null)
   const [jr, setJr] = useState<G | null>(null)
   const [branch, setBranch] = useState<string>('all')
-  const todo = useLoad(() => (me.role === 'coach' ? Promise.resolve([] as { group_id: string; n: number }[]) : rpc<{ group_id: string; n: number }[]>('days_todo')), [])
+  const todo = useLoad(() => (me.role === 'coach' || isScoped(me.role) ? Promise.resolve([] as { group_id: string; n: number }[]) : rpc<{ group_id: string; n: number }[]>('days_todo')), [])
   const todoN = new Map((todo.data || []).map((t) => [t.group_id, t.n]))
   const todoAll = [...todoN.values()].reduce((a, b) => a + b, 0)
   const list = (data || []).filter((g) => branch === 'all' || g.branch_id === branch)

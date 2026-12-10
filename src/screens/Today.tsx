@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { rpc, supabase, dateRu, todayISO, hm, dm, phonePretty, phoneE164, balanceState, gshort, gname, type Me } from '../lib'
+import { rpc, supabase, dateRu, todayISO, hm, dm, phonePretty, phoneE164, balanceState, gshort, gname, isScoped, type Me } from '../lib'
 
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 import { useLoad, Loading, Err, Pill, Sheet, toast } from '../ui'
@@ -15,7 +15,7 @@ export default function Today({ me }: { me: Me }) {
   const [dayOff, setDayOff] = useState(false)
   const { data, error, reload } = useLoad(() => rpc<Sess[]>('sessions_on', { p_date: day }), [day])
   const office = me.role !== 'coach'
-  const inbox = useLoad(() => (office ? rpc<any>('office_inbox') : Promise.resolve(null)), [office])
+  const inbox = useLoad(() => (office && !isScoped(me.role) ? rpc<any>('office_inbox') : Promise.resolve(null)), [office])
   const yday = addDays(todayISO(), -1)
   const week = useLoad(async () => {
     const days = Array.from({ length: 8 }, (_, i) => addDays(todayISO(), i))
@@ -28,8 +28,8 @@ export default function Today({ me }: { me: Me }) {
   if (open) return <Session id={open.id} day={open.day} me={me} onBack={() => { setOpen(null); reload(); inbox.reload(); prev.reload() }} />
   const late = (data || []).filter((s) => s.status === 'planned' && s.ended && s.expected > 0 && s.marked === 0)
   return (
-    <div className={office ? 'split' : 'col'}>
-      {office && <section className="col"><Inbox data={inbox.data} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
+    <div className={office && !isScoped(me.role) ? 'split' : 'col'}>
+      {office && !isScoped(me.role) && <section className="col"><Inbox data={inbox.data} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
         {inbox.data && !inbox.data.sick?.length && !inbox.data.handovers?.length && !inbox.data.tasks?.length && !inbox.data.unmarked?.length && !inbox.data.incoming && !inbox.data.trials_open?.length && !inbox.data.debtors?.length && !inbox.data.ending?.length && <div className="okbox desk-only">Входящих дел нет</div>}</section>}
       <section className="col">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

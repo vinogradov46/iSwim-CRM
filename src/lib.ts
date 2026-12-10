@@ -6,7 +6,9 @@ export const supabase = createClient(
   { auth: { persistSession: true, autoRefreshToken: true } }
 )
 
-export type Role = 'director' | 'admin' | 'coach'
+export type Role = 'director' | 'admin' | 'coach' | 'manager' | 'branch_admin'
+/** Менеджер и администратор филиала: видят только свой филиал, без офисных сводок */
+export const isScoped = (r: string) => r === 'manager' || r === 'branch_admin'
 export type Me = { id: string; full_name: string; role: Role; must_change_password: boolean; indiv_enabled?: boolean }
 
 /** Вызов функции базы; ошибку превращаем в понятный текст */

@@ -1,21 +1,25 @@
 import { useState } from 'react'
 import { TgBlock } from './Tg'
-import { rpc, money, phonePretty } from '../lib'
+import { rpc, supabase, money, phonePretty } from '../lib'
 import { useLoad, Loading, Err, Sheet, Pill, toast } from '../ui'
 import { Journal } from './Director'
 
 type Person = {
-  id: string; full_name: string; role: 'director' | 'admin' | 'coach'; phone: string | null; active: boolean
+  id: string; full_name: string; role: 'director' | 'admin' | 'coach' | 'manager' | 'branch_admin'; phone: string | null; active: boolean
   pay_type: 'lesson' | 'percent' | null; pay_rate: number | null; pay_pct: number | null
   has_login: boolean; must_change_password: boolean; last_sign_in_at: string | null; indiv_enabled: boolean; indiv_rate: number | null
   groups: { id: string; label: string }[]
 }
-const ROLE = { director: 'Директор', admin: 'Администратор', coach: 'Тренер' }
+const ROLE = { director: 'Директор', admin: 'Администратор', coach: 'Тренер', manager: 'Менеджер', branch_admin: 'Администратор филиала' }
+const scoped = (r: string) => r === 'manager' || r === 'branch_admin'
+type Br = { id: string; name: string }
 
 /** Директор: сотрудники, доступы, ставки, группы. Внизу — журнал изменений. */
 export default function Staff() {
   const [view, setView] = useState<'team' | 'log'>('team')
   const { data, error, reload } = useLoad(() => rpc<Person[]>('staff_list'), [])
+  const sb = useLoad(() => rpc<{ staff_id: string; branch_id: string | null; branch: string | null }[]>('staff_branches'), [])
+  const brOf = (id: string) => (sb.data || []).find((x) => x.staff_id === id)?.branch
   const [edit, setEdit] = useState<Person | 'new' | null>(null)
   const [open, setOpen] = useState<Person | null>(null)
   if (view === 'log') return <><button className="btn ghost" onClick={() => setView('team')}>← Сотрудники</button><Journal /></>
@@ -24,7 +28,7 @@ export default function Staff() {
   const row = (p: Person) => (
     <button className="row" key={p.id} onClick={() => setOpen(p)}>
       <span className="grow"><span className="name">{p.full_name}</span><br />
-        <span className="meta">{ROLE[p.role]}{p.role === 'coach' ? ` · ${payText(p)}` : ''}{p.role === 'coach' ? ` · групп: ${p.groups.length}` : ''}</span></span>
+        <span className="meta">{ROLE[p.role]}{scoped(p.role) ? ` · ${brOf(p.id) ?? 'филиал не задан'}` : ''}{p.role === 'coach' ? ` · ${payText(p)}` : ''}{p.role === 'coach' ? ` · групп: ${p.groups.length}` : ''}</span></span>
       {access(p)}
     </button>)
   return (
@@ -37,7 +41,7 @@ export default function Staff() {
         {off.length > 0 && <><h3>Отключены</h3><div className="list">{off.map(row)}</div></>}
       </>}
       <button className="btn ghost" onClick={() => setView('log')}>Журнал изменений</button>
-      {edit && <EditSheet p={edit === 'new' ? null : edit} onClose={(ok) => { setEdit(null); if (ok) reload() }} />}
+      {edit && <EditSheet p={edit === 'new' ? null : edit} onClose={(ok) => { setEdit(null); if (ok) { reload(); sb.reload() } }} branch={edit === 'new' ? undefined : (sb.data || []).find((x) => x.staff_id === edit.id)?.branch_id} />}
       {open && <PersonSheet p={open} onEdit={() => { setEdit(open); setOpen(null) }} onClose={(ok) => { setOpen(null); if (ok) reload() }} />}
     </>
   )
@@ -103,9 +107,11 @@ function PersonSheet({ p, onEdit, onClose }: { p: Person; onEdit: () => void; on
   )
 }
 
-function EditSheet({ p, onClose }: { p: Person | null; onClose: (ok: boolean) => void }) {
+function EditSheet({ p, onClose, branch }: { p: Person | null; onClose: (ok: boolean) => void; branch?: string | null }) {
+  const brs = useLoad(async () => ((await supabase.from('branches').select('id,name').eq('active', true).order('sort')).data || []) as Br[], [])
+  const [br, setBr] = useState<string>(branch ?? '')
   const [name, setName] = useState(p?.full_name ?? '')
-  const [role, setRole] = useState<'coach' | 'admin'>(p?.role === 'admin' ? 'admin' : 'coach')
+  const [role, setRole] = useState<'coach' | 'admin' | 'manager' | 'branch_admin'>(p && p.role !== 'director' ? p.role : 'coach')
   const [phone, setPhone] = useState(p?.phone ?? '+375 ')
   const [type, setType] = useState<'lesson' | 'percent'>(p?.pay_type ?? 'lesson')
   const [rate, setRate] = useState(p?.pay_rate != null ? String(p.pay_rate) : '')
@@ -116,8 +122,10 @@ function EditSheet({ p, onClose }: { p: Person | null; onClose: (ok: boolean) =>
   async function save() {
     setBusy(true); setErr(null)
     try {
-      await rpc('staff_save', { p_id: p?.id ?? null, p_full_name: name, p_role: role, p_phone: phone,
+      if (scoped(role) && !br) throw new Error('Выберите филиал')
+      const id = await rpc<string>('staff_save', { p_id: p?.id ?? null, p_full_name: name, p_role: role, p_phone: phone,
         p_pay_type: role === 'coach' ? type : null, p_pay_rate: type === 'lesson' ? num(rate) : null, p_pay_pct: type === 'percent' ? num(pct) : null })
+      if (scoped(role)) await rpc('staff_set_branch', { p_staff: id, p_branch: br })
       toast(p ? 'Сохранено' : 'Сотрудник добавлен. Откройте его и нажмите «Выдать доступ»'); onClose(true)
     } catch (e: any) { setErr(e.message); setBusy(false) }
   }
@@ -126,8 +134,9 @@ function EditSheet({ p, onClose }: { p: Person | null; onClose: (ok: boolean) =>
       <h2>{p ? 'Изменить сотрудника' : 'Новый сотрудник'}</h2>
       <div><label htmlFor="sn">Фамилия и имя</label><input id="sn" value={name} onChange={(e) => setName(e.target.value)} placeholder="Иванова Мария" /></div>
       <div><span className="lbl">Роль</span><div className="chips">
-        {([['coach', 'Тренер'], ['admin', 'Администратор']] as const).map(([v, l]) => <button key={v} className="chip" aria-pressed={role === v} onClick={() => setRole(v)}>{l}</button>)}
+        {([['coach', 'Тренер'], ['admin', 'Администратор'], ['manager', 'Менеджер филиала'], ['branch_admin', 'Администратор филиала']] as const).map(([v, l]) => <button key={v} className="chip" aria-pressed={role === v} onClick={() => setRole(v)}>{l}</button>)}
       </div></div>
+      {scoped(role) && <div><span className="lbl">Видит только филиал</span><div className="chips">{(brs.data || []).map((b) => <button key={b.id} className="chip" aria-pressed={br === b.id} onClick={() => setBr(b.id)}>{b.name}</button>)}</div></div>}
       <div><label htmlFor="sp">Телефон (это логин)</label><input id="sp" inputMode="tel" value={phone} disabled={!!p?.has_login} onChange={(e) => setPhone(e.target.value)} /></div>
       {p?.has_login && <p className="note">Телефон — логин для входа, здесь его не поменять.</p>}
       {role === 'coach' && <>

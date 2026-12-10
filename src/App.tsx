@@ -12,9 +12,11 @@ import Staff from './screens/Staff'
 import Indiv from './screens/Indiv'
 import { TgButton } from './screens/Tg'
 
-const ROLE: Record<string, string> = { director: 'Директор', admin: 'Администратор', coach: 'Тренер' }
+const ROLE: Record<string, string> = { director: 'Директор', admin: 'Администратор', coach: 'Тренер', manager: 'Менеджер', branch_admin: 'Администратор филиала' }
 const TABS: Record<string, [string, string][]> = {
   coach: [['today', 'Сегодня'], ['kids', 'Дети'], ['groups', 'Группы'], ['cash', 'Касса']],
+  manager: [['today', 'Сегодня'], ['kids', 'Дети'], ['groups', 'Группы']],
+  branch_admin: [['today', 'Сегодня'], ['kids', 'Дети'], ['groups', 'Группы']],
   admin: [['today', 'Сегодня'], ['kids', 'Дети'], ['pay', 'Оплаты'], ['indiv', 'Индивидуальные']],
   director: [['today', 'Сегодня'], ['kids', 'Дети'], ['pay', 'Оплаты'], ['indiv', 'Индивидуальные'], ['stats', 'Аналитика'], ['salary', 'Зарплата'], ['team', 'Команда']],
 }
