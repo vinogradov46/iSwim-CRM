@@ -40,7 +40,7 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
             <div className="row" key={g.id} style={g.active ? {} : { opacity: 0.55 }}>
               <button className="time" onClick={() => setJr(g)} aria-label="Журнал группы" style={{ background: 'none', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}>{hm(g.start_time)}</button>
               <button className="grow" onClick={() => setJr(g)} style={{ background: 'none', border: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', padding: 0 }}><span className="name">{g.branch} · {gshort(g.title) || days(g.weekdays)}</span><br />
-                <span className="meta">{days(g.weekdays)} · {g.duration_min} мин · {g.pool === 'big' ? 'большая вода' : 'малая вода'} · {g.coach_name || 'без тренера'}</span>
+                <span className="meta">{days(g.weekdays)} · {g.duration_min} мин · {g.branch === 'Центр Пингвин' ? '' : (g.pool === 'big' ? 'большая вода' : 'малая вода') + ' · '}{g.coach_name || 'без тренера'}</span>
                 {g.reserve_kids > 0 && <><br /><span className="meta">В резерве: {g.reserve_kids}</span></>}</button>
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 {!g.active ? <Pill c="p-mut">закрыта</Pill> : <Pill c={full ? 'p-bad' : 'p-ok'}>{g.active_kids}/{g.capacity}</Pill>}
@@ -64,6 +64,7 @@ function EditGroup({ g, me, onClose }: { g: G | null; me: Me; onClose: (ok: bool
   const coaches = useLoad(() => rpc<any[]>('staff_directory'), [])
   const [branch, setBranch] = useState(g?.branch_id ?? '')
   const [title, setTitle] = useState(g?.title ?? '')
+  const penguin = (branches.data || []).find((b: any) => b.id === branch)?.name === 'Центр Пингвин'
   const [pool, setPool] = useState<'big' | 'small'>(g?.pool ?? 'big')
   const [wd, setWd] = useState<number[]>(g?.weekdays ?? [])
   const [start, setStart] = useState(g ? hm(g.start_time) : '18:00')
@@ -92,9 +93,9 @@ function EditGroup({ g, me, onClose }: { g: G | null; me: Me; onClose: (ok: bool
       {g && <p className="sub">Сейчас занимаются {g.active_kids}{g.reserve_kids ? `, в резерве ${g.reserve_kids}` : ''}</p>}
       <div><span className="lbl">Филиал</span><div className="chips">{(branches.data || []).map((b: any) => <button key={b.id} className="chip" aria-pressed={branch === b.id} onClick={() => setBranch(b.id)}>{b.name}</button>)}</div></div>
       <div><label htmlFor="gt">Название (как в журнале)</label><input id="gt" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="БВ Пн/Чт 18:30" /></div>
-      <div><span className="lbl">Бассейн</span><div className="chips">
+      {!penguin && <div><span className="lbl">Бассейн</span><div className="chips">
         <button className="chip" aria-pressed={pool === 'big'} onClick={() => setPool('big')}>Большая вода</button>
-        <button className="chip" aria-pressed={pool === 'small'} onClick={() => setPool('small')}>Малая вода</button></div></div>
+        <button className="chip" aria-pressed={pool === 'small'} onClick={() => setPool('small')}>Малая вода</button></div></div>}
       <div><span className="lbl">Дни</span><div className="chips">{DAYS.map((d, i) => <button key={d} className="chip" aria-pressed={wd.includes(i + 1)} onClick={() => setWd(wd.includes(i + 1) ? wd.filter((x) => x !== i + 1) : [...wd, i + 1].sort())}>{d}</button>)}</div></div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
         <div><label htmlFor="gs">Начало</label><input id="gs" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></div>
