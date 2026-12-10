@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { rpc, money, lw, perLesson, priceFor, PRICE, DISCOUNTS, todayISO, type Me } from '../lib'
 import { Sheet, Err, toast } from '../ui'
 
@@ -22,6 +22,8 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
   const [note, setNote] = useState('')
   const [confirmOdd, setConfirmOdd] = useState(false)
   const [paidOn, setPaidOn] = useState('')
+  const [annualOk, setAnnualOk] = useState(true)
+  useEffect(() => { rpc<boolean>('annual_allowed', { p_child: childId }).then((v) => setAnnualOk(v !== false)).catch(() => {}) }, [childId])
 
   const canDisc = (p: Plan) => p === 'count' || p === 'single' || p === 'trial' || p === 'annual'
   const base = (p: Plan, k: number) => p === 'trial' ? PRICE.trial : p === 'single' ? PRICE.single * k : p === 'count' ? priceFor(k) : p === 'annual' ? (k === 8 ? PRICE.annual : 0) : 0
@@ -67,7 +69,7 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
         : plan === 'gift' ? <p className="sub">Без оплаты, в выручку не входит</p> : <div className="chips">{(['epos', 'cash'] as const).map((m) => <button key={m} className="chip" aria-pressed={method === m} onClick={() => setMethod(m)}>{m === 'epos' ? 'EPOS' : 'Касса'}</button>)}</div>}
       <div><span className="lbl">Что оплачено</span>
         <div className="chips">
-          {([['count', 'Абонемент'], ['single', 'Разовое'], ['trial', 'Пробное'], ['annual', 'Годовой'], ['month', 'Месяц'], ['event', 'Соревнования / прочее'], ...(office && !incoming ? [['gift', '🎁 Подарок']] : [])] as [Plan, string][]).map(([p, l]) =>
+          {([['count', 'Абонемент'], ['single', 'Разовое'], ['trial', 'Пробное'], ...(annualOk ? [['annual', 'Годовой']] : []), ['month', 'Месяц'], ['event', 'Соревнования / прочее'], ...(office && !incoming ? [['gift', '🎁 Подарок']] : [])] as [Plan, string][]).map(([p, l]) =>
             <button key={p} className="chip" aria-pressed={plan === p} onClick={() => upd(p, p === 'single' ? 1 : p === 'annual' ? 8 : p === 'count' && (plan === 'single' || plan === 'annual') ? 8 : n, canDisc(p) ? disc : 0)}>{l}</button>)}
         </div></div>
       {(plan === 'count' || plan === 'gift' || plan === 'single' || plan === 'annual') && <div>
