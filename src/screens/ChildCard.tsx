@@ -34,6 +34,27 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
   const sessions = useLoad(() => (mode === 'makeup' ? rpc<any[]>('sessions_on', { p_date: mkDay }) : Promise.resolve([])), [mode, mkDay])
   const allGroups = useLoad(async (): Promise<any[]> => (mode === 'move' || mode === 'add_group' ? (await supabase.from('groups').select('id,title,start_time,capacity,branches(name)').eq('active', true).order('start_time')).data || [] : []), [mode])
   const self = whoami.data?.[0]
+  const penguin = !!data?.groups?.some((g: any) => String(g.title).startsWith('Центр Пингвин'))
+  const slotsQ = useLoad(async (): Promise<any[]> => (penguin ? (await supabase.from('groups').select('id,title,weekdays,start_time,branches!inner(name)').eq('active', true).eq('branches.name', 'Центр Пингвин')).data || [] : []), [penguin])
+  const slots = (slotsQ.data || []).flatMap((g: any) => (g.weekdays || []).map((d: number) => ({ gid: g.id, day: d, time: hm(g.start_time), title: g.title }))).sort((x: any, y: any) => x.day - y.day || x.time.localeCompare(y.time))
+  async function toggleSlot(sl: { gid: string; day: number }, on: boolean) {
+    try {
+      const g = data.groups.find((x: any) => x.group_id === sl.gid)
+      const wd: number[] = (slotsQ.data || []).find((x: any) => x.id === sl.gid)?.weekdays || []
+      if (on) {
+        if (!g) await rpc('child_action', { p_child: id, p_action: 'add_group', p_args: { group_id: sl.gid } })
+        const cur: number[] = g ? (g.days || wd) : []
+        await rpc('set_enrollment_days', { p_child: id, p_group: sl.gid, p_days: g ? [...new Set([...cur, sl.day])] : [sl.day] })
+      } else if (g) {
+        const rest = (g.days || wd).filter((d: number) => d !== sl.day)
+        if (!rest.length) {
+          if (g.primary) return toast('Это основная группа. Чтобы убрать её, переведите ребёнка в другую группу')
+          await rpc('child_action', { p_child: id, p_action: 'remove_group', p_args: { group_id: sl.gid } })
+        } else await rpc('set_enrollment_days', { p_child: id, p_group: sl.gid, p_days: rest })
+      }
+      toast('Расписание сохранено'); reload()
+    } catch (e: any) { toast(e.message) }
+  }
   const office = !!self && self.role !== 'coach'
 
   async function setDays(group: string, days: number[] | null) {
@@ -77,6 +98,13 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
           {office && !g.primary && <button className="btn sm ghost" onClick={() => act('remove_group', { group_id: g.group_id }, 'Группа убрана')}>Убрать</button>}
         </div>)}
       </div>
+      {office && penguin && c.status !== 'left' && c.status !== 'lost' && <div><span className="lbl">Когда ходит</span>
+        <div className="chips">{slots.map((sl: any) => {
+          const g = data.groups.find((x: any) => x.group_id === sl.gid && x.status !== 'reserve')
+          const on = !!g && (!g.days || g.days.includes(sl.day))
+          return <button key={sl.gid + sl.day} className="chip" aria-pressed={on} onClick={() => toggleSlot(sl, !on)}>{WD[sl.day - 1]} {sl.time}</button>
+        })}</div>
+        <p className="sub" style={{ marginTop: 6 }}>Отметьте все дни и время, когда ребёнок ходит. Например, «Вт 16:20» и «Сб 19:05» — это 2 занятия в неделю.</p></div>}
       <div><span className="lbl">Семья</span><div className="name">{f.parent_name}</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span className="phone" style={{ userSelect: 'text' }}>{phonePretty(f.phone)}{f.phone2 ? `, ${phonePretty(f.phone2)}` : ''}</span>
