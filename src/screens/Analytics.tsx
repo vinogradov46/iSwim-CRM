@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { rpc, money, todayISO } from '../lib'
 import { useLoad, Loading, Err, Pill, Chips } from '../ui'
 import ChildCard from './ChildCard'
+import MoneyReport from './MoneyReport'
 
 type G = { id: string; title: string; branch: string | null; coach: string | null; cap: number; n: number; reserve: number; fill: number }
 type A = {
@@ -26,6 +27,8 @@ export default function Analytics() {
   const seats = d ? d.groups.reduce((a, g) => a + Math.max(0, g.cap - g.n), 0) : 0
   return (
     <>
+      <MoneyReport onChild={setCard} />
+      <h2>Месяц по календарю</h2>
       <input type="month" value={month} max={monthNow()} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Месяц" />
       <Err e={error} />
       {!d ? <Loading /> : <>
