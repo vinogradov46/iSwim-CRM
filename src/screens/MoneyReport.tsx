@@ -13,10 +13,9 @@ const PENGUIN = 'Центр Пингвин'
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const parse = (s: string) => new Date(s + 'T12:00:00')
-const addDays = (s: string, n: number) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d) }
 const ddmm = (s: string) => `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(2, 4)}`
 
-/** Границы «платёжного месяца»: с 25-го по 24-е. offset=0 — текущий (до сегодня), -1 — прошлый и т. д. */
+/** Период по умолчанию: с последнего 25-го числа до сегодня. */
 function cycle(offset: number): [string, string] {
   const t = parse(todayISO())
   let y = t.getFullYear(), m = t.getMonth() // m: 0..11
@@ -27,19 +26,13 @@ function cycle(offset: number): [string, string] {
   const to = offset === 0 ? todayISO() : iso(end)
   return [iso(start), to]
 }
-function calMonth(offset: number): [string, string] {
-  const t = parse(todayISO())
-  const start = new Date(t.getFullYear(), t.getMonth() + offset, 1, 12)
-  const end = new Date(t.getFullYear(), t.getMonth() + offset + 1, 0, 12)
-  const today = todayISO()
-  return [iso(start), offset === 0 ? today : iso(end)]
-}
 
 /** Деньги по филиалам: период, филиалы, способ оплаты, подарочные. Только для директора. */
 export default function MoneyReport({ onChild }: { onChild: (id: string) => void }) {
   const [d0, d1] = cycle(0)
-  const [from, setFrom] = useState(d0)
-  const [to, setTo] = useState(d1)
+  const [df, setDf] = useState(d0)
+  const [dt, setDt] = useState(d1)
+  const [{ from, to }, setApplied] = useState({ from: d0, to: d1 })
   const [method, setMethod] = useState<'all' | 'epos' | 'cash'>('all')
   const [gift, setGift] = useState(false)
   const [off, setOff] = useState<string[] | null>(null) // выключенные филиалы; null = по умолчанию (без Пингвина)
@@ -60,7 +53,8 @@ export default function MoneyReport({ onChild }: { onChild: (id: string) => void
   )
 
   const toggle = (id: string) => setOff(offIds.includes(id) ? offIds.filter((x) => x !== id) : [...offIds, id])
-  const preset = (r: [string, string]) => { setFrom(r[0]); setTo(r[1]) }
+  const dirty = df !== from || dt !== to
+  const dvalid = !!df && !!dt && dt >= df
   const total = d ? d.rows.reduce((a, r) => a + Number(r.sum), 0) : 0
   const epos = d ? d.rows.reduce((a, r) => a + Number(r.epos), 0) : 0
   const cash = d ? d.rows.reduce((a, r) => a + Number(r.cash), 0) : 0
@@ -72,18 +66,13 @@ export default function MoneyReport({ onChild }: { onChild: (id: string) => void
   return (
     <>
       <h2>Деньги</h2>
-      <div className="chips">
-        <button className="chip" onClick={() => preset(cycle(0))}>с 25-го до сегодня</button>
-        <button className="chip" onClick={() => preset(cycle(-1))}>прошлый 25–24</button>
-        <button className="chip" onClick={() => preset(calMonth(0))}>этот месяц</button>
-        <button className="chip" onClick={() => preset(calMonth(-1))}>прошлый месяц</button>
-        <button className="chip" onClick={() => preset([addDays(todayISO(), -6), todayISO()])}>7 дней</button>
-      </div>
       <div className="row" style={{ gap: 8 }}>
-        <input type="date" value={from} max={to || undefined} onChange={(e) => e.target.value && setFrom(e.target.value)} aria-label="С даты" />
+        <input type="date" value={df} max={dt || undefined} onChange={(e) => e.target.value && setDf(e.target.value)} aria-label="С даты" />
         <span className="meta">—</span>
-        <input type="date" value={to} min={from || undefined} max={todayISO()} onChange={(e) => e.target.value && setTo(e.target.value)} aria-label="По дату" />
+        <input type="date" value={dt} min={df || undefined} max={todayISO()} onChange={(e) => e.target.value && setDt(e.target.value)} aria-label="По дату" />
       </div>
+      <button className="btn" disabled={!dvalid || !dirty} onClick={() => setApplied({ from: df, to: dt })}>Показать</button>
+      {!dvalid && <p className="note">Дата «по» должна быть не раньше даты «с».</p>}
       <Chips options={[['all', 'ЕРИП + касса'], ['epos', 'Только ЕРИП'], ['cash', 'Только касса']]} value={method} onChange={setMethod} />
       <div className="chips">
         {branches.map((b) => (
@@ -91,7 +80,6 @@ export default function MoneyReport({ onChild }: { onChild: (id: string) => void
         <button className="chip" aria-pressed={gift} onClick={() => setGift(!gift)}>🎁 подарочные</button>
       </div>
       <Err e={error} />
-      {!valid && <p className="note">Дата «по» должна быть не раньше даты «с».</p>}
       {valid && !d ? <Loading /> : d && <>
         <div className="stats two">
           <div className="stat"><b>{money(total)}</b><small>BYN всего · {n} оплат{delta !== null ? ` · ${delta > 0 ? '+' : ''}${delta}% к ${ddmm(d.prev_from)}–${ddmm(d.prev_to)}` : ''}</small></div>
