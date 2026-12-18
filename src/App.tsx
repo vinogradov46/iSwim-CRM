@@ -11,6 +11,7 @@ import Analytics from './screens/Analytics'
 import Staff from './screens/Staff'
 import Control from './screens/Control'
 import Indiv from './screens/Indiv'
+import Parents from './screens/Parents'
 import { TgButton } from './screens/Tg'
 
 const ROLE: Record<string, string> = { director: 'Директор', admin: 'Администратор', coach: 'Тренер', manager: 'Менеджер', branch_admin: 'Администратор филиала' }
@@ -18,8 +19,8 @@ const TABS: Record<string, [string, string][]> = {
   coach: [['today', 'Сегодня'], ['kids', 'Дети'], ['groups', 'Группы'], ['cash', 'Касса']],
   manager: [['today', 'Сегодня'], ['kids', 'Дети'], ['groups', 'Группы']],
   branch_admin: [['today', 'Сегодня'], ['kids', 'Дети'], ['groups', 'Группы']],
-  admin: [['today', 'Сегодня'], ['kids', 'Дети'], ['pay', 'Оплаты'], ['control', 'Контроль'], ['indiv', 'Индивидуальные']],
-  director: [['today', 'Сегодня'], ['kids', 'Дети'], ['pay', 'Оплаты'], ['control', 'Контроль'], ['indiv', 'Индивидуальные'], ['stats', 'Аналитика'], ['salary', 'Зарплата'], ['team', 'Команда']],
+  admin: [['today', 'Сегодня'], ['kids', 'Дети'], ['pay', 'Оплаты'], ['control', 'Контроль'], ['indiv', 'Индивидуальные'], ['parents', 'Родители']],
+  director: [['today', 'Сегодня'], ['kids', 'Дети'], ['pay', 'Оплаты'], ['control', 'Контроль'], ['indiv', 'Индивидуальные'], ['parents', 'Родители'], ['stats', 'Аналитика'], ['salary', 'Зарплата'], ['team', 'Команда']],
 }
 /** Вход по телефону: в Supabase это e-mail вида 375291234567@staff.iswim.by */
 const staffEmail = (e164: string) => `${e164.slice(1)}@staff.iswim.by`
@@ -50,7 +51,7 @@ export default function App() {
 
   const tabs = me.role === 'coach' && me.indiv_enabled ? [...TABS.coach.slice(0, 2), ['indiv', 'Индивидуальные'] as [string, string], ...TABS.coach.slice(2)] : TABS[me.role]
   const body = tab === 'today' ? <Today me={me} /> : tab === 'kids' ? <Children me={me} /> : tab === 'groups' ? <Groups me={me} /> : tab === 'pay' ? <Payments me={me} />
-    : tab === 'control' ? <Control me={me} /> : tab === 'cash' ? <Cash me={me} /> : tab === 'stats' ? <Analytics /> : tab === 'salary' ? <Salary /> : tab === 'indiv' ? <Indiv me={me} /> : <Staff />
+    : tab === 'control' ? <Control me={me} /> : tab === 'cash' ? <Cash me={me} /> : tab === 'stats' ? <Analytics /> : tab === 'salary' ? <Salary /> : tab === 'indiv' ? <Indiv me={me} /> : tab === 'parents' ? <Parents /> : <Staff />
   return (
     <>
       <div className="app">

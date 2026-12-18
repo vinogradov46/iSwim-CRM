@@ -1,0 +1,122 @@
+import { useMemo, useState } from 'react'
+import { rpc, supabase, dm } from '../lib'
+import { useLoad, Loading, Err, Pill, toast } from '../ui'
+
+type Cand = { family_id: string; parent_name: string; phone: string; kids: string }
+type Req = {
+  id: string; status: 'new' | 'linked' | 'rejected'; created_at: string; tg_id: number; tg_username: string | null; tg_name: string | null
+  tg_phone: string | null; comment: string | null; reject_reason: string | null; family_id: string | null; candidates: Cand[]
+}
+type Fam = { family_id: string; parent: string; phone: string; kids: string; linked: boolean; consent: boolean; revoked: boolean; last_seen?: string | null }
+type Cons = { version: string; families: Fam[] }
+
+const FN = 'https://rpvzjqlhihphspaxocqx.supabase.co/functions/v1/parent-bot'
+
+async function botCall(action: string, body: unknown) {
+  const { data } = await supabase.auth.getSession()
+  const r = await fetch(`${FN}?action=${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token}`, apikey: 'sb_publishable_e8DIJER-PQXio6ps13dzIQ_xIk889dx' },
+    body: JSON.stringify(body),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'Ошибка бота')
+  return j
+}
+
+/** Родители: заявки на вход в приложение и статус согласий на обработку данных. */
+export default function Parents() {
+  const reqs = useLoad(() => rpc<Req[]>('parent_requests_list'), [])
+  const cons = useLoad(() => rpc<Cons>('parent_consent_status'), [])
+  const [q, setQ] = useState('')
+  const [pick, setPick] = useState<Record<string, string>>({})
+  const [search, setSearch] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+
+  const fams = cons.data?.families ?? []
+  const found = (rid: string) => {
+    const t = (search[rid] || '').trim().toLowerCase()
+    if (t.length < 3) return []
+    return fams.filter((f) => `${f.kids} ${f.parent} ${f.phone}`.toLowerCase().includes(t)).slice(0, 6)
+  }
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return fams.filter((f) => !t || `${f.kids} ${f.parent} ${f.phone}`.toLowerCase().includes(t))
+  }, [fams, q])
+  const stat = { linked: fams.filter((f) => f.linked).length, ok: fams.filter((f) => f.linked && f.consent).length }
+
+  const approve = async (r: Req, family: string) => {
+    setBusy(r.id)
+    try { await botCall('approve', { request: r.id, family }); toast('Готово, родителю отправили ссылку в Telegram'); reqs.reload(); cons.reload() }
+    catch (e: any) { toast(e.message) } finally { setBusy(null) }
+  }
+  const reject = async (r: Req) => {
+    const reason = prompt('Причина (родитель её не увидит, это для истории). Можно оставить пустой:') ?? null
+    if (reason === null) return
+    setBusy(r.id)
+    try {
+      await rpc('parent_request_reject', { p_request: r.id, p_reason: reason || null })
+      botCall('notify_reject', { tg_id: r.tg_id }).catch(() => {})
+      toast('Заявка отклонена'); reqs.reload()
+    } catch (e: any) { toast(e.message) } finally { setBusy(null) }
+  }
+
+  const fresh = (reqs.data || []).filter((r) => r.status === 'new')
+  const done = (reqs.data || []).filter((r) => r.status !== 'new')
+
+  return (
+    <div className="stack">
+      <h2>Заявки на вход</h2>
+      {reqs.error && <Err e={reqs.error} />}
+      {!reqs.data ? <Loading /> : fresh.length === 0 ? <p className="sub">Новых заявок нет.</p> : fresh.map((r) => (
+        <div key={r.id} className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div><strong>{r.tg_name || 'Без имени'}</strong> {r.tg_username && <span className="meta">@{r.tg_username}</span>}</div>
+          <div className="meta">Телефон в Telegram: <strong>{r.tg_phone || 'не передан'}</strong> · {dm(r.created_at.slice(0, 10))}</div>
+          <div style={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{r.comment}</div>
+          {r.candidates.length > 0 && <span className="lbl">Возможные семьи</span>}
+          {r.candidates.map((c) => (
+            <label key={c.family_id} className="row" style={{ border: 0, padding: '4px 0' }}>
+              <input type="radio" style={{ width: 'auto' }} name={r.id} checked={pick[r.id] === c.family_id} onChange={() => setPick({ ...pick, [r.id]: c.family_id })} />
+              <span>{c.kids} <span className="meta">· {c.parent_name}, {c.phone}</span></span>
+            </label>
+          ))}
+          <input placeholder="Найти другую семью: фамилия ребёнка или телефон" value={search[r.id] || ''} onChange={(e) => setSearch({ ...search, [r.id]: e.target.value })} />
+          {found(r.id).map((f) => (
+            <label key={f.family_id} className="row" style={{ border: 0, padding: '4px 0' }}>
+              <input type="radio" style={{ width: 'auto' }} name={r.id} checked={pick[r.id] === f.family_id} onChange={() => setPick({ ...pick, [r.id]: f.family_id })} />
+              <span>{f.kids} <span className="meta">· {f.parent}, {f.phone}</span></span>
+            </label>
+          ))}
+          <p className="note">Номер из Telegram сохранится у семьи как второй телефон, если он отличается.</p>
+          <div className="acts">
+            <button className="btn sm okb" disabled={!pick[r.id] || busy === r.id} onClick={() => approve(r, pick[r.id])}>Привязать</button>
+            <button className="btn sm ghost" disabled={busy === r.id} onClick={() => reject(r)}>Отклонить</button>
+          </div>
+        </div>
+      ))}
+      {done.length > 0 && <>
+        <span className="lbl">Обработанные за 14 дней</span>
+        <div className="list">{done.map((r) => (
+          <div key={r.id} className="row" style={{ cursor: 'default' }}>
+            <div className="grow"><div>{r.tg_name || 'Без имени'} <span className="meta">{r.tg_phone}</span></div>{r.reject_reason && <div className="meta">{r.reject_reason}</div>}</div>
+            <Pill c={r.status === 'linked' ? 'p-ok' : 'p-mut'}>{r.status === 'linked' ? 'Привязан' : 'Отклонён'}</Pill>
+          </div>
+        ))}</div>
+      </>}
+
+      <h2 style={{ marginTop: 16 }}>Согласия на обработку данных</h2>
+      {cons.error && <Err e={cons.error} />}
+      {!cons.data ? <Loading /> : <>
+        <p className="sub">Версия согласия {cons.data.version}. Вошли в приложение: {stat.linked} из {fams.length} семей, согласились: {stat.ok}.</p>
+        <input placeholder="Поиск: ребёнок, родитель, телефон" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="list">{list.slice(0, 80).map((f) => (
+          <div key={f.family_id} className="row" style={{ cursor: 'default' }}>
+            <div className="grow"><div>{f.kids}</div><div className="meta">{f.parent} · {f.phone}</div></div>
+            {!f.linked ? <Pill c="p-mut">Не входил</Pill> : f.revoked ? <Pill c="p-bad">Отозвано</Pill> : f.consent ? <Pill c="p-ok">Согласие есть</Pill> : <Pill c="p-warn">Ждёт согласия</Pill>}
+          </div>
+        ))}</div>
+        {list.length > 80 && <p className="meta">Показаны первые 80, уточните поиск.</p>}
+      </>}
+    </div>
+  )
+}
