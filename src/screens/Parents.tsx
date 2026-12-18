@@ -61,11 +61,17 @@ export default function Parents() {
     } catch (e: any) { toast(e.message) } finally { setBusy(null) }
   }
 
+  const connect = async () => {
+    setBusy('setup')
+    try { const r = await botCall('setup', {}); toast(r.hook?.ok ? `Бот @${r.bot} подключён` : `Не вышло: ${r.hook?.description || 'ошибка'}`) }
+    catch (e: any) { toast(e.message) } finally { setBusy(null) }
+  }
   const fresh = (reqs.data || []).filter((r) => r.status === 'new')
   const done = (reqs.data || []).filter((r) => r.status !== 'new')
 
   return (
     <div className="stack">
+      <div className="acts"><button className="btn sm ghost" disabled={busy === 'setup'} onClick={connect}>Подключить бота (один раз)</button></div>
       <h2>Заявки на вход</h2>
       {reqs.error && <Err e={reqs.error} />}
       {!reqs.data ? <Loading /> : fresh.length === 0 ? <p className="sub">Новых заявок нет.</p> : fresh.map((r) => (
