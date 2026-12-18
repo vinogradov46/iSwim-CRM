@@ -7,7 +7,7 @@ export const sb = createClient(
   { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'iswim-parent-auth', detectSessionInUrl: false } }
 )
 
-export const BOT = (import.meta.env.VITE_PARENT_BOT as string | undefined) || ''
+export const BOT = (import.meta.env.VITE_PARENT_BOT as string | undefined) || 'iswim_parents_bot'
 
 export type Group = {
   id: string; title: string; branch: string; address: string; pool: string
