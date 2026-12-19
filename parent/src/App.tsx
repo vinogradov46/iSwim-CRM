@@ -149,6 +149,11 @@ function KidCard({ c }: { c: Child }) {
 
       {c.makeup_credits > 0 && <div className="p-kv"><span>Отработки</span><span>{c.makeup_credits} {lw(c.makeup_credits)}</span></div>}
       {c.gift_left > 0 && <div className="p-kv"><span>Подарочные занятия</span><span>{c.gift_left}{c.gift_until ? ` до ${dm(c.gift_until)}` : ''}</span></div>}
+      {c.status === 'active' && (!c.cert_until || certBad) && (
+        <div className="p-card" style={{ background: 'var(--warn-soft)', borderColor: 'transparent', color: 'var(--warn)', padding: 12 }}>
+          {c.cert_until ? 'Справка истекла.' : 'Справка не сдана.'} Передайте, пожалуйста, медицинскую справку тренеру на ближайшем занятии.
+        </div>
+      )}
       {c.cert_until && !certLong && <div className="p-kv"><span>Справка</span><span style={{ color: certBad ? 'var(--bad)' : undefined }}>{certBad ? 'истекла ' : 'до '}{dm(c.cert_until)}.{c.cert_until.slice(0, 4)}</span></div>}
 
       {c.groups.map((g) => (
