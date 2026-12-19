@@ -8,6 +8,8 @@ type Req = {
   tg_phone: string | null; comment: string | null; reject_reason: string | null; family_id: string | null; candidates: Cand[]
 }
 type Fam = { family_id: string; parent: string; phone: string; kids: string; linked: boolean; consent: boolean; revoked: boolean; last_seen?: string | null }
+type Msg = { id: string; status: 'new' | 'done'; topic: 'makeup' | 'cert' | 'other'; body: string; created_at: string; parent: string; phone: string; child: string | null; kids: string }
+const TOPIC: Record<string, string> = { makeup: 'Отработка', cert: 'Справка', other: 'Вопрос' }
 type Cons = { version: string; families: Fam[] }
 
 const FN = 'https://rpvzjqlhihphspaxocqx.supabase.co/functions/v1/parent-bot'
@@ -27,6 +29,7 @@ async function botCall(action: string, body: unknown) {
 /** Родители: заявки на вход в приложение и статус согласий на обработку данных. */
 export default function Parents() {
   const reqs = useLoad(() => rpc<Req[]>('parent_requests_list'), [])
+  const msgs = useLoad(() => rpc<Msg[]>('parent_messages_list'), [])
   const cons = useLoad(() => rpc<Cons>('parent_consent_status'), [])
   const [q, setQ] = useState('')
   const [pick, setPick] = useState<Record<string, string>>({})
@@ -66,13 +69,27 @@ export default function Parents() {
     try { const r = await botCall('setup', {}); toast(r.hook?.ok ? `Бот @${r.bot} подключён` : `Не вышло: ${r.hook?.description || 'ошибка'}`) }
     catch (e: any) { toast(e.message) } finally { setBusy(null) }
   }
+  const doneMsg = async (m: Msg) => {
+    try { await rpc('parent_message_done', { p_id: m.id }); msgs.reload() } catch (e: any) { toast(e.message) }
+  }
   const fresh = (reqs.data || []).filter((r) => r.status === 'new')
   const done = (reqs.data || []).filter((r) => r.status !== 'new')
 
   return (
     <div className="stack">
       <div className="acts"><button className="btn sm ghost" disabled={busy === 'setup'} onClick={connect}>Подключить бота (один раз)</button></div>
-      <h2>Заявки на вход</h2>
+      <h2>Сообщения от родителей</h2>
+      {msgs.error && <Err e={msgs.error} />}
+      {!msgs.data ? <Loading /> : msgs.data.filter((m) => m.status === 'new').length === 0 ? <p className="sub">Новых сообщений нет.</p>
+        : msgs.data.filter((m) => m.status === 'new').map((m) => (
+          <div key={m.id} className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div><Pill c="p-acc">{TOPIC[m.topic]}</Pill> <strong>{m.child || m.kids}</strong></div>
+            <div className="meta">{m.parent} · {m.phone} · {dm(m.created_at.slice(0, 10))}</div>
+            <div style={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{m.body}</div>
+            <div className="acts"><button className="btn sm okb" onClick={() => doneMsg(m)}>Ответили</button></div>
+          </div>
+        ))}
+      <h2 style={{ marginTop: 16 }}>Заявки на вход</h2>
       {reqs.error && <Err e={reqs.error} />}
       {!reqs.data ? <Loading /> : fresh.length === 0 ? <p className="sub">Новых заявок нет.</p> : fresh.map((r) => (
         <div key={r.id} className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>

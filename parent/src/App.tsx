@@ -101,6 +101,7 @@ function Home({ me, onChange }: { me: ParentMe; onChange: () => void }) {
       {!menu && (kids.length === 0
         ? <div className="p-card"><p>Пока нет детей в вашей семье. Если это ошибка, позвоните в школу.</p></div>
         : kids.map((c) => <KidCard key={c.id} c={c} />))}
+      {!menu && <Contact kids={kids} />}
     </div>
   )
 }
@@ -170,6 +171,50 @@ function KidCard({ c }: { c: Child }) {
           )}
         </div>
       ))}
+    </div>
+  )
+}
+
+const TOPICS: [string, string][] = [['makeup', 'Отработка'], ['cert', 'Справка'], ['other', 'Другой вопрос']]
+
+function Contact({ kids }: { kids: Child[] }) {
+  const [open, setOpen] = useState(false)
+  const [topic, setTopic] = useState('makeup')
+  const [child, setChild] = useState(kids[0]?.id ?? '')
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const send = async () => {
+    setBusy(true); setMsg('')
+    try {
+      await call('parent_send_message', { p_topic: topic, p_body: text, p_child: child || null })
+      setText(''); setOpen(false); setMsg('Сообщение отправлено. Администратор свяжется с вами.')
+    } catch (e) { setMsg((e as Error).message) }
+    setBusy(false)
+  }
+  if (!open) return (
+    <>
+      {msg && <p className="sub" style={{ textAlign: 'center' }}>{msg}</p>}
+      <button className="btn ghost" onClick={() => { setMsg(''); setOpen(true) }}>Связь с администратором</button>
+    </>
+  )
+  return (
+    <div className="p-card">
+      <strong>Написать администратору</strong>
+      <div className="p-dates">
+        {TOPICS.map(([k, l]) => <button key={k} className={`chip${topic === k ? ' on' : ''}`} aria-pressed={topic === k} onClick={() => setTopic(k)}>{l}</button>)}
+      </div>
+      {kids.length > 1 && (
+        <select value={child} onChange={(e) => setChild(e.target.value)} style={{ font: 'inherit', padding: 10, borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--fg)' }}>
+          {kids.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+        </select>
+      )}
+      <textarea rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder={topic === 'makeup' ? 'Какое занятие пропустили и когда удобно отработать' : topic === 'cert' ? 'Например: справка будет на следующей неделе' : 'Ваш вопрос'}
+        style={{ font: 'inherit', padding: 10, borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--fg)', resize: 'vertical' }} />
+      {msg && <p className="sub" style={{ color: 'var(--bad)' }}>{msg}</p>}
+      <button className="btn" disabled={busy || text.trim().length < 3} onClick={send}>Отправить</button>
+      <button className="p-link" onClick={() => setOpen(false)}>Отмена</button>
     </div>
   )
 }
