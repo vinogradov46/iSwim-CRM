@@ -192,22 +192,53 @@ function ByGroup() {
 }
 
 function CashOverview() {
-  const { data, error } = useLoad(() => rpc<any[]>('cash_overview'), [])
+  const { data, error, reload } = useLoad(() => rpc<any[]>('cash_overview'), [])
   const total = (data || []).reduce((a, r) => a + Number(r.on_hand) + Number(r.pending), 0)
+  const [who, setWho] = useState<any>(null)
   return (
     <>
-      <p className="sub">Сколько наличных сейчас у каждого сотрудника: принято в кассу минус сдано. «Ждёт» — сдал, но получение ещё не подтверждено (подтверждается на вкладке «Сегодня»).</p>
+      <p className="sub">Сколько наличных сейчас у каждого сотрудника: принято в кассу минус сдано. «Ждёт» — сдал, но получение ещё не подтверждено (подтверждается на вкладке «Сегодня»). Нажмите на сотрудника, чтобы увидеть историю сдач или отметить, что он сдал наличные.</p>
       <Err e={error} />
       {!data ? <Loading /> : <div className="list">
         {data.length === 0 && <div className="row meta">Наличных оплат ещё не было</div>}
-        {data.map((r: any) => <div className="row" key={r.staff_id}>
+        {data.map((r: any) => <button className="row" key={r.staff_id} onClick={() => setWho(r)}>
           <span className="grow"><span className="name">{r.full_name}</span><br />
             <span className="meta">{Number(r.pending) ? `ждёт подтверждения ${money(r.pending)} BYN · ` : ''}{r.last_handover ? `последняя сдача ${dm(r.last_handover.slice(0, 10))}` : 'ещё не сдавал(а)'}</span></span>
           <Pill c={Number(r.on_hand) > 0 ? 'p-warn' : 'p-ok'}>{money(r.on_hand)} BYN</Pill>
-        </div>)}
+        </button>)}
       </div>}
       <div className="calc">Всего вне кассы: {money(total)} BYN</div>
+      {who && <CashSheet who={who} onClose={() => setWho(null)} onDone={() => { setWho(null); reload() }} />}
     </>
+  )
+}
+
+function CashSheet({ who, onClose, onDone }: { who: any; onClose: () => void; onDone: () => void }) {
+  const hist = useLoad(() => rpc<any[]>('cash_history', { p_coach: who.staff_id }), [])
+  const [amt, setAmt] = useState(String(Number(who.on_hand) > 0 ? Number(who.on_hand) : ''))
+  const [busy, setBusy] = useState(false)
+  const on = Number(who.on_hand)
+  async function receive() {
+    const v = parseFloat(amt.replace(',', '.'))
+    if (!(v > 0) || v > on + 0.001) return toast(`Сумма от 0 до ${money(on)} BYN`)
+    setBusy(true)
+    try { await rpc('office_receive_cash', { p_coach: who.staff_id, p_amount: v }); toast('Сдача записана'); onDone() } catch (e: any) { toast(e.message); setBusy(false) }
+  }
+  return (
+    <Sheet onClose={onClose}>
+      <h2>{who.full_name}</h2>
+      <p className="sub">На руках {money(on)} BYN{Number(who.pending) ? `, ещё ${money(who.pending)} BYN ждёт подтверждения` : ''}.</p>
+      {on > 0 && <>
+        <div><label htmlFor="rc">Сдал(а) сейчас, BYN</label><input id="rc" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} /></div>
+        <button className="btn" disabled={busy} onClick={receive}>Принял(а) наличные</button>
+      </>}
+      <h2>История сдач</h2>
+      {!hist.data ? <Loading /> : <div className="list">{hist.data.length === 0 && <div className="row meta">Ещё не сдавал(а)</div>}
+        {hist.data.map((h: any) => <div className="row" key={h.id}><span className="grow"><span className="name">{money(h.amount)} BYN</span><br />
+          <span className="meta">{dm(h.created_at.slice(0, 10))}{h.confirmed_by_name ? ` · принял(а) ${h.confirmed_by_name}` : ''}</span></span>
+          <span className={`pill ${h.status === 'confirmed' ? 'p-ok' : 'p-warn'}`}>{h.status === 'confirmed' ? 'Получено' : 'Ждёт'}</span></div>)}</div>}
+      <button className="btn ghost" onClick={onClose}>Закрыть</button>
+    </Sheet>
   )
 }
 
