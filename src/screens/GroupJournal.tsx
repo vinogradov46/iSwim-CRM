@@ -3,10 +3,11 @@ import { rpc, dm, hm, gname, money, todayISO, lw, type Me } from '../lib'
 import { useLoad, Loading, Err, Sheet, Pill, toast } from '../ui'
 import ChildCard from './ChildCard'
 import PaySheet from './PaySheet'
+import { GuestSheet } from './Today'
 
 type Mark = { s: string; m: 'present' | 'absent' | null; r: string | null; auto: boolean; sick: string | null }
 type Kid = { child_id: string; full_name: string; child_status: string; enr: 'active' | 'reserve' | 'guest'; days: number[] | null; phone: string | null
-  plan_kind: string; lessons_left: number; lessons_total: number | null; paid_sum: number; last_paid_at: string | null; state: string; marks: Mark[] }
+  plan_kind: string; lessons_left: number; lessons_total: number | null; paid_sum: number; pays?: { a: number; m: string; d: string }[]; last_paid_at: string | null; state: string; marks: Mark[] }
 type Ses = { id: string; date: string; status: string }
 type J = { sessions: Ses[]; kids: Kid[] }
 export type JGroup = { id: string; branch: string; title: string | null; weekdays: number[]; start_time: string; coach_name: string | null }
@@ -43,6 +44,8 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
   const [pay, setPay] = useState<Kid | null>(null)
   const [busy, setBusy] = useState(false)
   const [reserve, setReserve] = useState(false)
+  const [guestSes, setGuestSes] = useState<string | null>(null)
+  const [pickSes, setPickSes] = useState(false)
 
   const ses = data?.sessions || []
   const all = data?.kids || []
@@ -83,6 +86,7 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
           <span>Детей: {main.length}</span><span className="ok">оплачено {nPaid}</span>{nUnpaid > 0 && <span className="bad">долг / нет оплаты {nUnpaid}</span>}
           {all.length > main.length && <button className="chip" aria-pressed={reserve} onClick={() => setReserve(!reserve)}>резерв: {all.length - main.length}</button>}
         </div>
+        <div className="acts"><button className="btn sm ghost" onClick={() => setPickSes(true)}>+ Ребёнок из другой группы</button></div>
         {ses.length === 0 ? <div className="row meta">В этом месяце занятий нет</div> :
           <div className="jr-wrap"><table className="jr">
             <thead><tr>
@@ -101,10 +105,12 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
                     </span>
                   </td>
                   {ses.map((s) => { const x = sym(markOf(k, s), s, k, today); const can = s.status !== 'cancelled' && s.date <= today && (office || s.date >= yday)
-                    return <td key={s.id} className="jr-c"><button className={`jr-b ${x.c}`} title={x.hint} aria-label={`${k.full_name} ${dm(s.date)}: ${x.hint}`} disabled={!can} onClick={() => setCell({ k, s })}>{x.t}</button></td> })}
+                    return <td key={s.id} className="jr-c"><button className={`jr-b ${x.c}`} title={x.hint} aria-label={`${k.full_name} ${dm(s.date)}: ${x.hint}`} disabled={!can} onClick={() => (markOf(k, s)?.m ? setCell({ k, s }) : setMark(k, s, 'present'))}>{x.t}</button></td> })}
                   <td className="jr-p"><button className="jr-pay" disabled={!office} onClick={() => setPay(k)}>
                     {k.state === 'trial' ? <Pill c="p-acc">пробное</Pill>
-                      : k.state === 'paid' ? <Pill c="p-ok">{money(k.paid_sum)}</Pill>
+                      : k.state === 'paid' ? (k.pays && k.pays.length > 0
+                        ? <span style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>{k.pays.map((p, i) => <Pill key={i} c="p-ok">{money(p.a)} · {p.m === 'cash' ? 'касса' : p.m === 'epos' ? 'ЕРИП' : p.m} · {dm(p.d)}</Pill>)}</span>
+                        : <Pill c="p-ok">{money(k.paid_sum)}</Pill>)
                       : k.state === 'balance' ? <Pill c="p-ok">ост. {k.lessons_left}</Pill>
                       : k.state === 'frozen' ? <Pill c="p-mut">заморозка</Pill>
                       : <Pill c="p-bad">{k.lessons_left < 0 ? `долг ${-k.lessons_left}` : 'нет оплаты'}</Pill>}
@@ -118,7 +124,7 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
               <td className="jr-p" />
             </tr></tfoot>
           </table></div>}
-        <p className="note">✓ был · ✗ не был · Б болеет · П предупредил · ОС/ОБ отработка по справке / без справки · ? нет отметки. {office ? 'Нажмите на клетку, чтобы поправить отметку, на сумму — чтобы провести оплату, на имя — открыть карточку ребёнка.' : 'Отмечать можно занятие за сегодня и вчера, более ранние исправляет администратор. Нажмите на имя — откроется карточка ребёнка.'} Пустые клетки: ребёнок в этот день не ходит.</p>
+        <p className="note">✓ был · ✗ не был · Б болеет · П предупредил · ОС/ОБ отработка по справке / без справки · ? нет отметки. {office ? 'Нажмите на пустую клетку — отметится «был», на заполненную — можно поправить, на сумму — чтобы провести оплату, на имя — открыть карточку ребёнка.' : 'Отмечать можно занятие за сегодня и вчера, более ранние исправляет администратор. Нажмите на имя — откроется карточка ребёнка.'} Пустые клетки: ребёнок в этот день не ходит.</p>
       </>}
 
       {cell && <Sheet onClose={() => setCell(null)}>
@@ -134,6 +140,16 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
         <p className="note">Возвраты и переносы по справкам — в карточке ребёнка (нажмите на имя).</p>
         <button className="btn ghost" onClick={() => setCell(null)}>Закрыть</button>
       </Sheet>}
+      {pickSes && <Sheet onClose={() => setPickSes(false)}>
+        <h2>На какое занятие отметить?</h2>
+        <p className="sub">Выберите дату занятия этой группы, потом найдёте ребёнка из другой группы.</p>
+        <div className="list">{ses.filter((s) => s.status !== 'cancelled' && s.date <= today).slice(-8).reverse().map((s) => (
+          <button key={s.id} className="row" onClick={() => { setPickSes(false); setGuestSes(s.id) }}>{dm(s.date)} {WD[wdOf(s.date) - 1]} {hm(g.start_time)}</button>
+        ))}</div>
+        {ses.filter((s) => s.status !== 'cancelled' && s.date <= today).length === 0 && <p className="meta">В этом месяце ещё не было занятий.</p>}
+        <button className="btn ghost" onClick={() => setPickSes(false)}>Отмена</button>
+      </Sheet>}
+      {guestSes && <GuestSheet session={guestSes} onClose={(ok) => { setGuestSes(null); if (ok) reload() }} />}
       {card && <ChildCard key={card} id={card} me={me} onClose={() => { setCard(null); reload() }} />}
       {pay && <PaySheet childId={pay.child_id} me={me} plan={pay.child_status === 'trial' ? 'trial' : undefined} onClose={(ok) => { setPay(null); if (ok) reload() }} />}
     </>

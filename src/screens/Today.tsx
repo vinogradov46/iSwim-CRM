@@ -368,7 +368,7 @@ function Session({ id, day, me, onBack }: { id: string; day: string; me: Me; onB
 
 
 /** Ребёнок из другой группы этого филиала пришёл на занятие — отметить «был» */
-function GuestSheet({ session, onClose }: { session: string; onClose: (ok: boolean) => void }) {
+export function GuestSheet({ session, onClose }: { session: string; onClose: (ok: boolean) => void }) {
   const [q, setQ] = useState('')
   const { data, error } = useLoad(() => rpc<{ child_id: string; full_name: string; groups: string | null; lessons_left: number; plan_kind: string; makeup_credits: number; other_branch: boolean }[]>('guest_candidates', { p_session: session, p_q: q }), [q])
   const [busy, setBusy] = useState<string | null>(null)
