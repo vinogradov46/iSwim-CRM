@@ -53,6 +53,7 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
   const kids = reserve ? all : main
   const multi = g.weekdays.length > 1
   const first = new Date(month + '-01T12:00:00')
+  const sumBy = (m: 'cash' | 'epos') => kids.filter((k) => k.enr !== 'guest').reduce((a, k) => a + (k.pays || []).filter((p) => p.m === m).reduce((x, p) => x + Number(p.a), 0), 0)
   const markOf = (k: Kid, s: Ses) => k.marks.find((m) => m.s === s.id)
   const nUnpaid = main.filter((k) => k.state === 'unpaid').length
   const nPaid = main.filter((k) => k.state === 'paid' || k.state === 'balance').length
@@ -92,10 +93,12 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
             <thead><tr>
               <th className="jr-n">Ребёнок</th>
               {ses.map((s) => <th key={s.id} className={`jr-d ${s.status === 'cancelled' ? 'x' : ''} ${s.date === today ? 'today' : ''}`}>{dm(s.date)}<br /><small>{WD[wdOf(s.date) - 1]}</small></th>)}
-              <th className="jr-p">Оплата</th>
+              <th className="jr-p">Касса</th>
+              <th className="jr-p">ЕРИП</th>
+              <th className="jr-p">Статус</th>
             </tr></thead>
             <tbody>
-              {kids.length === 0 && <tr><td className="jr-n meta" colSpan={ses.length + 2}>В группе пока никого</td></tr>}
+              {kids.length === 0 && <tr><td className="jr-n meta" colSpan={ses.length + 4}>В группе пока никого</td></tr>}
               {kids.map((k, i) => (
                 <tr key={k.child_id} style={k.enr === 'reserve' ? { opacity: 0.6 } : undefined}>
                   <td className="jr-n">
@@ -106,11 +109,14 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
                   </td>
                   {ses.map((s) => { const x = sym(markOf(k, s), s, k, today); const can = s.status !== 'cancelled' && s.date <= today && (office || s.date >= yday)
                     return <td key={s.id} className="jr-c"><button className={`jr-b ${x.c}`} title={x.hint} aria-label={`${k.full_name} ${dm(s.date)}: ${x.hint}`} disabled={!can} onClick={() => (markOf(k, s)?.m ? setCell({ k, s }) : setMark(k, s, 'present'))}>{x.t}</button></td> })}
+                  {(['cash', 'epos'] as const).map((m) => { const list = (k.pays || []).filter((p) => p.m === m)
+                    return <td key={m} className="jr-p"><button className="jr-pay" disabled={!office} onClick={() => setPay(k)}>
+                      {k.enr === 'guest' ? <span className="meta">—</span> : list.length === 0 ? <span className="meta">·</span>
+                        : list.map((p, i) => <span key={i} style={{ display: 'block' }}><b>{money(p.a)}</b> <span className="meta jr-sub" style={{ display: 'inline' }}>{dm(p.d)}</span></span>)}
+                    </button></td> })}
                   <td className="jr-p"><button className="jr-pay" disabled={!office} onClick={() => setPay(k)}>
                     {k.state === 'trial' ? <Pill c="p-acc">пробное</Pill>
-                      : k.state === 'paid' ? (k.pays && k.pays.length > 0
-                        ? <span style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>{k.pays.map((p, i) => <Pill key={i} c="p-ok">{money(p.a)} · {p.m === 'cash' ? 'касса' : p.m === 'epos' ? 'ЕРИП' : p.m} · {dm(p.d)}</Pill>)}</span>
-                        : <Pill c="p-ok">{money(k.paid_sum)}</Pill>)
+                      : k.state === 'paid' ? ((k.pays || []).length === 0 && k.enr !== 'guest' ? <Pill c="p-ok">оплачен</Pill> : null)
                       : k.state === 'balance' ? <Pill c="p-ok">ост. {k.lessons_left}</Pill>
                       : k.state === 'frozen' ? <Pill c="p-mut">заморозка</Pill>
                       : <Pill c="p-bad">{k.lessons_left < 0 ? `долг ${-k.lessons_left}` : 'нет оплаты'}</Pill>}
@@ -121,10 +127,16 @@ export default function GroupJournal({ g, me, onBack }: { g: JGroup; me: Me; onB
             <tfoot><tr>
               <td className="jr-n meta">Пришло</td>
               {ses.map((s) => <td key={s.id} className="jr-c meta">{s.status === 'cancelled' ? '–' : s.date <= today || kids.some((k) => markOf(k, s)) ? kids.filter((k) => markOf(k, s)?.m === 'present').length : ''}</td>)}
+              <td className="jr-p meta"><b>{money(sumBy('cash'))}</b></td>
+              <td className="jr-p meta"><b>{money(sumBy('epos'))}</b></td>
               <td className="jr-p" />
+            </tr>
+            <tr>
+              <td className="jr-n"><b>Итого за месяц</b></td>
+              <td colSpan={ses.length + 3} style={{ textAlign: 'right', padding: '6px 10px' }}>касса <b>{money(sumBy('cash'))}</b> · ЕРИП <b>{money(sumBy('epos'))}</b> · всего <b>{money(sumBy('cash') + sumBy('epos'))}</b> BYN</td>
             </tr></tfoot>
           </table></div>}
-        <p className="note">✓ был · ✗ не был · Б болеет · П предупредил · ОС/ОБ отработка по справке / без справки · ? нет отметки. {office ? 'Нажмите на пустую клетку — отметится «был», на заполненную — можно поправить, на сумму — чтобы провести оплату, на имя — открыть карточку ребёнка.' : 'Отмечать можно занятие за сегодня и вчера, более ранние исправляет администратор. Нажмите на имя — откроется карточка ребёнка.'} Пустые клетки: ребёнок в этот день не ходит.</p>
+        <p className="note">✓ был · ✗ не был · Б болеет · П предупредил · ОС/ОБ отработка по справке / без справки · ? нет отметки. {office ? 'Нажмите на пустую клетку — отметится «был», на заполненную — можно поправить, на сумму — чтобы провести оплату, на имя — открыть карточку ребёнка.' : 'Отмечать можно занятие за сегодня и вчера, более ранние исправляет администратор. Нажмите на имя — откроется карточка ребёнка.'} Пустые клетки: ребёнок в этот день не ходит. В колонках «Касса» и «ЕРИП» — оплаты за месяц (сумма и дата); у детей из другой группы оплаты не показываются и в итог не входят.</p>
       </>}
 
       {cell && <Sheet onClose={() => setCell(null)}>
