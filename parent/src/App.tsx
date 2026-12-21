@@ -14,6 +14,8 @@ type State =
 
 export default function App() {
   const [s, setS] = useState<State>({ k: 'load' })
+  const [pol, setPol] = useState(() => location.hash === '#policy')
+  useEffect(() => { const f = () => setPol(location.hash === '#policy'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
 
   const load = useCallback(async () => {
     const { data } = await sb.auth.getSession()
@@ -41,6 +43,7 @@ export default function App() {
     })()
   }, [load])
 
+  if (pol) return <Policy />
   if (s.k === 'load') return <div className="p-center"><p className="sub">Загрузка…</p></div>
   if (s.k === 'err') return <div className="p-center"><p>{s.msg}</p><button className="btn" onClick={load}>Повторить</button></div>
   if (s.k === 'out') return <Login msg={s.msg} />
@@ -48,6 +51,21 @@ export default function App() {
   if (!me.consent.ok) return <Consent me={me} onDone={load} />
   return <Home me={me} onChange={load} />
 }
+
+function Policy() {
+  const [p, setP] = useState<{ title: string; text: string | null } | null>(null)
+  useEffect(() => { call<{ title: string; text: string | null }>('parent_policy').then(setP).catch(() => setP({ title: 'Политика обработки персональных данных', text: null })) }, [])
+  return (
+    <div className="p-wrap">
+      <div className="brand">i<span>Swim</span></div>
+      <h2>{p?.title || 'Политика обработки персональных данных'}</h2>
+      {!p ? <p className="sub">Загрузка…</p> : <div className="p-consent" style={{ maxHeight: 'none' }}>{p.text || 'Политика готовится к публикации.'}</div>}
+      <button className="p-link" onClick={() => { history.replaceState(null, '', location.pathname); setHash() }}>← Назад</button>
+    </div>
+  )
+}
+const setHash = () => dispatchEvent(new HashChangeEvent('hashchange'))
+const PolicyLink = () => <a className="p-link" href="#policy">Политика обработки персональных данных</a>
 
 function Login({ msg }: { msg?: string }) {
   return (
@@ -59,6 +77,7 @@ function Login({ msg }: { msg?: string }) {
         ? <a className="btn" style={{ maxWidth: 320 }} href={botUrl}>Войти через Telegram</a>
         : <p className="sub">Вход через Telegram-бота школы. Ссылка придёт от администратора.</p>}
       <p className="sub" style={{ maxWidth: 320 }}>Бот проверит ваш номер телефона. Если он не совпадёт с номером в школе, можно написать администратору прямо из бота.</p>
+      <PolicyLink />
     </div>
   )
 }
@@ -77,6 +96,7 @@ function Consent({ me, onDone }: { me: ParentMe; onDone: () => void }) {
       <div className="brand">i<span>Swim</span></div>
       <h2>{me.consent.title || 'Согласие на обработку персональных данных'}</h2>
       <div className="p-consent">{me.consent.text}</div>
+      <PolicyLink />
       <label className="p-check">
         <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
         <span>Я прочитал(а) и даю согласие на обработку моих персональных данных и данных моего ребёнка</span>
@@ -119,6 +139,7 @@ function Menu({ me, onChange }: { me: ParentMe; onChange: () => void }) {
       {me.parent.phone && <div className="p-kv"><span>Телефон</span><span>{me.parent.phone}</span></div>}
       {me.consent.accepted_at && <div className="p-kv"><span>Согласие дано</span><span>{new Date(me.consent.accepted_at).toLocaleDateString('ru-RU')}</span></div>}
       <button className="btn ghost" disabled={busy} onClick={revoke}>Отозвать согласие</button>
+      <PolicyLink />
       <button className="btn ghost" onClick={() => sb.auth.signOut().then(() => location.reload())}>Выйти</button>
     </div>
   )
