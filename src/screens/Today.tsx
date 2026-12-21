@@ -297,7 +297,8 @@ function Session({ id, day, me, onBack }: { id: string; day: string; me: Me; onB
   const noSub = (c: R) => c.kind === 'group' && c.plan_kind === 'count' && c.lessons_left <= 0 && !c.mark
   const hidden = all.filter(noSub)
   const visible = all.filter((c) => !noSub(c))
-  const rows = showNoSub ? [...visible, ...hidden] : visible
+  // порядок не меняем: иначе отмеченный ребёнок без абонемента перепрыгивает из конца списка наверх, и страница «уезжает»
+  const rows = showNoSub ? all : visible
   const unmarked = rows.filter((c) => c.kind === 'group' && !c.mark && !noSub(c) && !(c.frozen_until && c.frozen_until > day)).length
   return (
     <div className="col narrow">
