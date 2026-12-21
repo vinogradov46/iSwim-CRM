@@ -30,6 +30,9 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
   const [frUntil, setFrUntil] = useState('')
   const [annN, setAnnN] = useState('')
   const [frWhy, setFrWhy] = useState('по заявлению')
+  const [trTo, setTrTo] = useState('')
+  const [trN, setTrN] = useState('1')
+  const [trWhy, setTrWhy] = useState('')
   const [ed, setEd] = useState<{ full_name: string; birth_date: string; parent_name: string; phone: string; phone2: string } | null>(null)
   const sessions = useLoad(() => (mode === 'makeup' ? rpc<any[]>('sessions_on', { p_date: mkDay }) : Promise.resolve([])), [mode, mkDay])
   const allGroups = useLoad(async (): Promise<any[]> => (mode === 'move' || mode === 'add_group' ? (await supabase.from('groups').select('id,title,start_time,capacity,branches(name)').eq('active', true).order('start_time')).data || [] : []), [mode])
@@ -182,6 +185,7 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
             {c.frozen_until && c.frozen_until > todayISO() ? <button className="btn sm ghost" onClick={() => act('unfreeze', {}, 'Заморозка снята')}>Снять заморозку</button>
               : <button className="btn sm ghost" onClick={() => { setFrUntil(addDays(14)); setMode('freeze') }}>Заморозить</button>}
             <button className="btn sm ghost" onClick={() => { setMkDay(todayISO()); setMkKind(c.makeup_credits > 0 ? 'credit' : 'makeup'); setMode('makeup') }}>Отработка / перенос</button>
+            {c.plan_kind === 'count' && c.lessons_left > 0 && data.siblings.length > 0 && <button className="btn sm ghost" onClick={() => { setTrTo(data.siblings[0].id); setTrN('1'); setTrWhy(''); setMode('transfer') }}>Перенести занятия брату/сестре</button>}
             <button className="btn sm ghost" onClick={() => setMode('add_group')}>Добавить группу</button>
             <button className="btn sm ghost" onClick={() => setMode('move')}>Перевести</button>
           </>}
@@ -195,6 +199,14 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
           <label htmlFor="why">Причина</label><input id="why" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="сверка с тренером, перерасчёт…" />
           <p className="note">Срок абонемента не меняется. Чтобы продлить срок — «Срок абонемента».</p>
           <div className="acts"><button className="btn sm" onClick={() => { const v = parseInt(bal, 10); if (isNaN(v) || !why.trim()) return toast('Укажите число и причину'); act('set_balance', c.sub_end ? { lessons: v, reason: why } : { lessons: v, reason: why, sub_start: todayISO(), sub_end: addDays(30) }, 'Остаток изменён') }}>Сохранить</button><button className="btn sm ghost" onClick={() => setMode(null)}>Отмена</button></div>
+        </div>}
+        {mode === 'transfer' && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12 }}>
+          <p className="sub">У {c.full_name} остаток {c.lessons_left}{c.gift_left > 0 ? `, из них подарочных ${c.gift_left} (они не переносятся)` : ''}. Занятия уйдут ребёнку из этой же семьи, срок абонемента у него станет не меньше, чем у {c.full_name}.</p>
+          <span className="lbl">Кому</span>
+          <div className="chips">{data.siblings.map((x: any) => <button key={x.id} className="chip" aria-pressed={trTo === x.id} onClick={() => setTrTo(x.id)}>{x.full_name}</button>)}</div>
+          <label htmlFor="trn">Сколько занятий</label><input id="trn" inputMode="numeric" value={trN} onChange={(e) => setTrN(e.target.value)} />
+          <label htmlFor="trw">Причина (необязательно)</label><input id="trw" value={trWhy} onChange={(e) => setTrWhy(e.target.value)} placeholder="сестра не ходит, переносим на брата…" />
+          <div className="acts"><button className="btn sm" onClick={() => { const n = parseInt(trN, 10); if (!trTo || isNaN(n) || n < 1) return toast('Выберите ребёнка и число занятий'); call('transfer_lessons', { p_from: id, p_to: trTo, p_n: n, p_note: trWhy || null }, `Перенесено ${n} зан.`) }}>Перенести</button><button className="btn sm ghost" onClick={() => setMode(null)}>Отмена</button></div>
         </div>}
         {mode === 'annual_n' && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12 }}>
           <p className="sub">Сейчас {c.annual_monthly || 8} {c.annual_monthly === 1 ? 'занятие' : 'занятий'} в месяц. Новое число начислят 1 числа. Остаток этого месяца — через «Исправить остаток».</p>
