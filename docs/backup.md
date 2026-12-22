@@ -29,8 +29,8 @@
 - iswim-tg-remind: `0 18 * * *` → `select private.tg_call('remind')`
 - iswim-tg-morning: `0 6 * * *` → `select private.tg_call('morning')`
 - iswim-backup: `30 22 * * *` → `select private.backup_call()`
-- iswim-tg-admin-unmarked: `10 5-19 * * *` → `select private.tg_call('admin-unmarked')`
-(сверьте имена задач и аргументов с `select jobname, schedule, command from cron.job` в рабочем проекте)
+- iswim-tg-admin-unmarked: `10 5-19 * * *` → `select private.tg_call('admin_unmarked')`
+(актуальный список: `select jobname, schedule, command from cron.job` в рабочем проекте)
 
 ## Ручное восстановление без GitHub
 Расшифруйте файл (см. выше) и выполните: `psql "<строка подключения>" -f dump.sql` в пустой проект.
