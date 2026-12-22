@@ -31,7 +31,7 @@ jobs:
           /usr/lib/postgresql/17/bin/pg_dump "$DB" --no-owner --no-privileges -n public -n auth -f dump.sql
           test "$(wc -c < dump.sql)" -gt 100000
           gzip dump.sql
-          gpg --batch --yes --pinentry-mode loopback --passphrase-file <(printf '%s' "$PASS") --symmetric --cipher-algo AES256 -o "iswim-db-$D.sql.gz.gpg" dump.sql.gz
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file <(printf '%s' "$(printf '%s' "$PASS" | tr -d '[:space:]')") --symmetric --cipher-algo AES256 -o "iswim-db-$D.sql.gz.gpg" dump.sql.gz
           rm dump.sql.gz
           ls -l
       - uses: actions/upload-artifact@v4
