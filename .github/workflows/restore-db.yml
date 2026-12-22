@@ -23,6 +23,9 @@ jobs:
         run: |
           if [ "$CONFIRM" != "ВОССТАНОВИТЬ" ]; then echo "::error::Не подтверждено (нужно слово ВОССТАНОВИТЬ)"; exit 1; fi
           if [ -z "$TARGET" ] || [ -z "$PASS" ]; then echo "::error::Не заданы секреты RESTORE_DB_URL и/или BACKUP_PASSPHRASE"; exit 1; fi
+          TARGET=$(printf '%s' "$TARGET" | tr -d '[:space:]' | sed -e "s/^psql//" -e "s/^['\"]//" -e "s/['\"]$//")
+          case "$TARGET" in postgres://*|postgresql://*) ;; *) echo "::error::RESTORE_DB_URL должна начинаться с postgresql:// (без слова psql и без кавычек)"; exit 1;; esac
+          case "$TARGET" in *YOUR-PASSWORD*) echo "::error::В RESTORE_DB_URL не подставлен пароль вместо [YOUR-PASSWORD]"; exit 1;; esac
           case "$TARGET" in *rpvzjqlhihphspaxocqx*) echo "::error::RESTORE_DB_URL указывает на РАБОЧИЙ проект iSwim-CRM. Остановлено."; exit 1;; esac
       - name: Клиент Postgres 17
         run: |
@@ -48,6 +51,7 @@ jobs:
         env:
           TARGET: ${{ secrets.RESTORE_DB_URL }}
         run: |
+          TARGET=$(printf '%s' "$TARGET" | tr -d '[:space:]' | sed -e "s/^psql//" -e "s/^['\"]//" -e "s/['\"]$//")
           P=/usr/lib/postgresql/17/bin/psql
           $P "$TARGET" -v ON_ERROR_STOP=1 -c "drop schema if exists public cascade; drop schema if exists private cascade; create schema public; grant usage on schema public to postgres, anon, authenticated, service_role; delete from auth.users;"
           # ошибки «уже существует» для служебной схемы auth ожидаемы и не страшны
@@ -59,4 +63,5 @@ jobs:
         env:
           TARGET: ${{ secrets.RESTORE_DB_URL }}
         run: |
+          TARGET=$(printf '%s' "$TARGET" | tr -d '[:space:]' | sed -e "s/^psql//" -e "s/^['\"]//" -e "s/['\"]$//")
           /usr/lib/postgresql/17/bin/psql "$TARGET" -c "select (select count(*) from public.children) children, (select count(*) from public.payments) payments, (select count(*) from public.families) families, (select count(*) from public.sessions) sessions, (select count(*) from public.cash_handovers) handovers, (select count(*) from auth.users) auth_users, (select count(*) from pg_proc where pronamespace='private'::regnamespace) private_funcs, (select count(*) from pg_proc where pronamespace='public'::regnamespace) public_funcs"
