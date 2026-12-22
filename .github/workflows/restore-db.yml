@@ -59,9 +59,16 @@ jobs:
           echo "Строк с ERROR в журнале восстановления: $(grep -c 'ERROR' restore.log || true)"
           echo "--- ошибки НЕ из схемы auth (их быть не должно) ---"
           grep 'ERROR' restore.log | grep -v 'auth\.' | head -30 || true
+      - name: Восстановить записи входа (auth.identities)
+        env:
+          TARGET: ${{ secrets.RESTORE_DB_URL }}
+        run: |
+          TARGET=$(printf '%s' "$TARGET" | tr -d '[:space:]' | sed -e "s/^psql//" -e "s/^['\"]//" -e "s/['\"]$//")
+          # в управляемом Supabase эту таблицу нельзя залить из дампа, поэтому создаём записи входа заново из auth.users
+          /usr/lib/postgresql/17/bin/psql "$TARGET" -v ON_ERROR_STOP=1 -c "insert into auth.identities(id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) select gen_random_uuid(), u.id::text, u.id, jsonb_build_object('sub',u.id::text,'email',u.email,'email_verified',true), 'email', now(), now(), now() from auth.users u where u.email is not null and not exists (select 1 from auth.identities i where i.user_id=u.id)"
       - name: Проверка числа записей
         env:
           TARGET: ${{ secrets.RESTORE_DB_URL }}
         run: |
           TARGET=$(printf '%s' "$TARGET" | tr -d '[:space:]' | sed -e "s/^psql//" -e "s/^['\"]//" -e "s/['\"]$//")
-          /usr/lib/postgresql/17/bin/psql "$TARGET" -c "select (select count(*) from public.children) children, (select count(*) from public.payments) payments, (select count(*) from public.families) families, (select count(*) from public.sessions) sessions, (select count(*) from public.cash_handovers) handovers, (select count(*) from auth.users) auth_users, (select count(*) from pg_proc where pronamespace='private'::regnamespace) private_funcs, (select count(*) from pg_proc where pronamespace='public'::regnamespace) public_funcs"
+          /usr/lib/postgresql/17/bin/psql "$TARGET" -c "select (select count(*) from public.children) children, (select count(*) from public.payments) payments, (select count(*) from public.families) families, (select count(*) from public.sessions) sessions, (select count(*) from public.cash_handovers) handovers, (select count(*) from auth.users) auth_users, (select count(*) from auth.identities) auth_identities, (select count(*) from pg_proc where pronamespace='private'::regnamespace) private_funcs, (select count(*) from pg_proc where pronamespace='public'::regnamespace) public_funcs"
