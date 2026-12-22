@@ -1,0 +1,62 @@
+name: Restore database (test or disaster)
+# Разворачивает последнюю зашифрованную копию (Weekly database backup) в ДРУГОЙ проект Supabase.
+# Нужны секреты: BACKUP_PASSPHRASE и RESTORE_DB_URL (строка подключения ПУСТОГО/ТЕСТОВОГО проекта, не рабочего).
+# ВНИМАНИЕ: схемы public, private и пользователи auth в целевом проекте ПОЛНОСТЬЮ перезаписываются.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Напишите ВОССТАНОВИТЬ, чтобы подтвердить перезапись целевого проекта'
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Проверки
+        env:
+          TARGET: ${{ secrets.RESTORE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "ВОССТАНОВИТЬ" ]; then echo "::error::Не подтверждено (нужно слово ВОССТАНОВИТЬ)"; exit 1; fi
+          if [ -z "$TARGET" ] || [ -z "$PASS" ]; then echo "::error::Не заданы секреты RESTORE_DB_URL и/или BACKUP_PASSPHRASE"; exit 1; fi
+          case "$TARGET" in *rpvzjqlhihphspaxocqx*) echo "::error::RESTORE_DB_URL указывает на РАБОЧИЙ проект iSwim-CRM. Остановлено."; exit 1;; esac
+      - name: Клиент Postgres 17
+        run: |
+          sudo apt-get install -y postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y postgresql-client-17 >/dev/null
+      - name: Скачать последнюю копию
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow backup-db.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "Копия из запуска $RID"
+          gh run download "$RID" --repo "$GITHUB_REPOSITORY" -n iswim-db-backup -D bk
+          ls -l bk
+      - name: Расшифровать
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --pinentry-mode loopback --passphrase-file <(printf '%s' "$(printf '%s' "$PASS" | tr -d '[:space:]')") --decrypt bk/iswim-db-*.sql.gz.gpg | gunzip > dump.sql
+          ls -l dump.sql
+          test "$(wc -c < dump.sql)" -gt 100000
+      - name: Очистить целевой проект и восстановить
+        env:
+          TARGET: ${{ secrets.RESTORE_DB_URL }}
+        run: |
+          P=/usr/lib/postgresql/17/bin/psql
+          $P "$TARGET" -v ON_ERROR_STOP=1 -c "drop schema if exists public cascade; drop schema if exists private cascade; create schema public; grant usage on schema public to postgres, anon, authenticated, service_role; delete from auth.users;"
+          # ошибки «уже существует» для служебной схемы auth ожидаемы и не страшны
+          $P "$TARGET" -v ON_ERROR_STOP=0 -f dump.sql > restore.log 2>&1 || true
+          echo "Строк с ERROR в журнале восстановления: $(grep -c 'ERROR' restore.log || true)"
+          echo "--- ошибки НЕ из схемы auth (их быть не должно) ---"
+          grep 'ERROR' restore.log | grep -v 'auth\.' | head -30 || true
+      - name: Проверка числа записей
+        env:
+          TARGET: ${{ secrets.RESTORE_DB_URL }}
+        run: |
+          /usr/lib/postgresql/17/bin/psql "$TARGET" -c "select (select count(*) from public.children) children, (select count(*) from public.payments) payments, (select count(*) from public.families) families, (select count(*) from public.sessions) sessions, (select count(*) from public.cash_handovers) handovers, (select count(*) from auth.users) auth_users, (select count(*) from pg_proc where pronamespace='private'::regnamespace) private_funcs, (select count(*) from pg_proc where pronamespace='public'::regnamespace) public_funcs"

@@ -11,6 +11,26 @@
 ## Расшифровать и открыть
     gpg --decrypt iswim-db-ГГГГ-ММ-ДД.sql.gz.gpg | gunzip > dump.sql
 
-## Восстановить
-Создайте новый проект Supabase (или любой Postgres 15+) и выполните: `psql "<строка подключения>" -f dump.sql`.
-Затем снова разверните edge-функции из папки `supabase/functions` (если она есть) и вставьте ключи в настройки проекта.
+## Что входит в копию
+Схемы `public` (данные CRM и функции), `private` (служебные функции и ключи) и `auth` (пользователи и входы).
+Не входит и берётся отдельно: код edge-функций (папка `supabase/functions` в репозитории), расписание ночных задач (pg_cron), секреты Supabase, настройки Auth (Captcha выключена, Site URL и т.п.).
+
+## Если с рабочим проектом что-то случилось: восстановление по шагам
+1. Supabase → New project (регион Stockholm eu-north-1, как у рабочего). Дождитесь «Active». Запомните пароль базы.
+2. В новом проекте: Connect → Session pooler → скопируйте строку, подставьте пароль базы.
+3. GitHub → Settings → Secrets and variables → Actions: секрет `RESTORE_DB_URL` = эта строка. Секрет `BACKUP_PASSPHRASE` должен быть тем же, которым зашифрована копия.
+4. GitHub → Actions → Restore database → Run workflow → в поле напишите `ВОССТАНОВИТЬ`. Берётся самая свежая успешная копия; через 2–3 минуты в конце журнала будет таблица с числом детей, оплат, пользователей: сверьте с ожидаемым.
+5. Ночные задачи (pg_cron) и edge-функции `tg`, `parent-bot`, `backup` разверните заново (код в `supabase/functions`, ключи в Edge Functions → Secrets), расписание задач см. ниже.
+6. Поменяйте адрес проекта в приложении (переменные VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY в настройках сборки) и пересоберите сайт. Войдите директором и проверьте «Сегодня», «Дети», «Оплаты».
+Если RESTORE_DB_URL указывает на рабочий проект, восстановление отказывается запускаться.
+
+## Расписание ночных задач (pg_cron), создать заново в новом проекте
+- iswim-nightly: `5 21 * * *` → `select private.nightly()`
+- iswim-tg-remind: `0 18 * * *` → `select private.tg_call('remind')`
+- iswim-tg-morning: `0 6 * * *` → `select private.tg_call('morning')`
+- iswim-backup: `30 22 * * *` → `select private.backup_call()`
+- iswim-tg-admin-unmarked: `10 5-19 * * *` → `select private.tg_call('admin-unmarked')`
+(сверьте имена задач и аргументов с `select jobname, schedule, command from cron.job` в рабочем проекте)
+
+## Ручное восстановление без GitHub
+Расшифруйте файл (см. выше) и выполните: `psql "<строка подключения>" -f dump.sql` в пустой проект.
