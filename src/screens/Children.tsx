@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { rpc, supabase, phonePretty, phoneE164, balanceState, gname, todayISO, isScoped, type Me } from '../lib'
-import { useLoad, Loading, Err, Pill, Sheet, Chips, toast } from '../ui'
+import { useLoad, useDebounced, Loading, Err, Pill, Sheet, Chips, toast } from '../ui'
 import TrialDates from './TrialDates'
 import ChildCard from './ChildCard'
 import FixList from './FixList'
@@ -16,7 +16,8 @@ export default function Children({ me }: { me: Me }) {
   const [groups, setGroups] = useState(false)
   const [fix, setFix] = useState(false)
   const fixN = useLoad(() => (me.role !== 'coach' && !isScoped(me.role) ? rpc<any[]>('fix_list') : Promise.resolve([])), [fix])
-  const { data, error, reload } = useLoad(() => rpc<any[]>('search_children', { p_q: q, p_status: status, p_limit: 80 }), [q, status])
+  const dq = useDebounced(q)
+  const { data, error, reload } = useLoad(() => rpc<any[]>('search_children', { p_q: dq, p_status: status, p_limit: 80 }), [dq, status])
   const office = me.role !== 'coach'
   if (fix) return <FixList onBack={() => setFix(false)} />
   if (groups) return <Groups me={me} onBack={() => { setGroups(false); reload() }} />

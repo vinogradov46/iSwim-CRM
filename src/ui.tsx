@@ -50,6 +50,16 @@ export function Chips<T extends string | number>({ options, value, onChange }: {
 }
 
 /** Хук загрузки данных с перезапуском */
+// значение с задержкой: не шлём запрос на каждую букву
+export function useDebounced<T>(value: T, ms = 350) {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
+}
+
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { rpc, supabase, money, dm, hm, phonePretty, priceFor, PRICE, lw, type Me } from '../lib'
-import { useLoad, Loading, Err, Pill, Chips, toast, Sheet } from '../ui'
+import { useLoad, useDebounced, Loading, Err, Pill, Chips, toast, Sheet } from '../ui'
 import Indiv from './Indiv'
 import { parseEposPdf } from '../epos'
 import PaySheet from './PaySheet'
@@ -29,7 +29,8 @@ function Incoming({ me }: { me: Me }) {
   const [split, setSplit] = useState<any | null>(null)
   const [bulk, setBulk] = useState(false)
   const [q, setQ] = useState('')
-  const found = useLoad(() => (pick && q.length >= 2 ? rpc<any[]>('search_children', { p_q: q, p_limit: 10 }) : Promise.resolve([])), [q, !!pick])
+  const dq = useDebounced(q)
+  const found = useLoad(() => (pick && dq.length >= 2 ? rpc<any[]>('search_children', { p_q: dq, p_limit: 10 }) : Promise.resolve([])), [dq, !!pick])
 
   async function upload(f: File) {
     setBusy(true)
@@ -253,7 +254,8 @@ type Part = { child: { id: string; name: string } | null; amount: string; lesson
 
 function SplitRow({ p, onChange, onRemove, canRemove }: { p: Part; onChange: (x: Part) => void; onRemove: () => void; canRemove: boolean }) {
   const [q, setQ] = useState('')
-  const found = useLoad(() => (!p.child && q.length >= 2 ? rpc<any[]>('search_children', { p_q: q, p_limit: 6 }) : Promise.resolve([])), [q, !!p.child])
+  const dq = useDebounced(q)
+  const found = useLoad(() => (!p.child && dq.length >= 2 ? rpc<any[]>('search_children', { p_q: dq, p_limit: 6 }) : Promise.resolve([])), [dq, !!p.child])
   const a = parseFloat(p.amount.replace(',', '.'))
   const g = a > 0 ? guessPlan(a) : null
   return (
