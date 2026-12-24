@@ -110,12 +110,16 @@ function Incoming({ me }: { me: Me }) {
   )
 }
 
+/** Фамилия и имя плательщика точно совпали с ребёнком (ё = е). */
+const nameKey = (s: string) => s.trim().toLowerCase().replace(/ё/g, 'е').split(/\s+/).slice(0, 2).join(' ')
+const exactName = (payer: string | null, child: string) => !!payer && payer.trim().split(/\s+/).length >= 2 && nameKey(payer) === nameKey(child)
+
 /** Платёж, который можно провести без раздумий: один кандидат, сумма по прайсу, не дубль уже внесённого вручную. */
 const sure = (b: any) => b.cands?.length === 1 && !!b.lessons && !(b.dupes?.length)
 
 function BulkSheet({ items, onClose }: { items: any[]; onClose: (ok: boolean) => void }) {
   // совпадение по плательщику или ФИО родителя включено сразу; совпадение только по фамилии ребёнка нужно отметить самим
-  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(items.map((b) => [b.id, b.cands[0].tier <= 2])))
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(items.map((b) => [b.id, b.cands[0].tier <= 2 || exactName(b.payer, b.cands[0].child_name)])))
   const [busy, setBusy] = useState(false)
   const chosen = items.filter((b) => on[b.id])
   const sum = chosen.reduce((a, b) => a + Number(b.amount), 0)
@@ -137,7 +141,7 @@ function BulkSheet({ items, onClose }: { items: any[]; onClose: (ok: boolean) =>
   return (
     <Sheet onClose={() => !busy && onClose(false)}>
       <h2>Провести однозначные</h2>
-      <div className="note">Проверьте список. Платёж пройдёт как оплата EPOS за выбранного ребёнка, число занятий по сумме. Совпадения только по фамилии ребёнка отключены, включите их вручную, если уверены.</div>
+      <div className="note">Проверьте список. Платёж пройдёт как оплата EPOS за выбранного ребёнка, число занятий по сумме. Совпадения только по фамилии ребёнка отключены, включите их вручную, если уверены. Если фамилия и имя совпали точно, галочка уже стоит.</div>
       <div className="list">
         {items.map((b) => (
           <label className="row" key={b.id} style={{ cursor: 'pointer' }}>

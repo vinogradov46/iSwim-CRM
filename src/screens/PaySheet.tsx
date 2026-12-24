@@ -53,6 +53,11 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
     if (plan === 'count' && !incoming && Math.abs(expected - a) > 0.5 && !confirmOdd) { setConfirmOdd(true); return setErr(`Сумма ${money(a)} не совпадает с прайсом (${money(expected)}). Нажмите «Записать» ещё раз, если всё верно`) }
     setBusy(true); setErr(null)
     try {
+      // защита от двойного ввода: такая же сумма за этого ребёнка за последние сутки
+      if (!incoming) {
+        const [same] = await rpc<any[]>('recent_same_payment', { p_child: childId, p_amount: a }).catch(() => [])
+        if (same && !window.confirm(`Такая оплата уже внесена: ${money(same.amount)} BYN, ${same.method === 'cash' ? 'касса' : 'EPOS'}, ${new Date(same.paid_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${same.by_name ? ', ' + same.by_name : ''}.\n\nВнести ещё раз?`)) return setBusy(false)
+      }
       if (plan === 'event') await rpc('record_event_payment', { p_child: childId, p_amount: a, p_method: method, p_note: note, p_bot_payment: incoming?.id ?? null })
       else await rpc('record_payment', { p_child: childId, p_amount: a, p_method: method, p_plan_type: plan,
         p_lessons: plan === 'count' || plan === 'single' || plan === 'annual' ? n : null, p_family_discount: false, p_bot_payment: incoming?.id ?? null,

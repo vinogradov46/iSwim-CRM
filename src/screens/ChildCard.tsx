@@ -23,6 +23,7 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
   const [mkKind, setMkKind] = useState<'makeup' | 'transfer' | 'credit'>('makeup')
   const [cancelId, setCancelId] = useState<string | null>(null)
   const [cancelWhy, setCancelWhy] = useState('')
+  const [fx, setFx] = useState<{ id: string; type: string; amount: string; method: string; lessons: string; why: string } | null>(null)
   const [taskText, setTaskText] = useState('Перезвонить')
   const [taskDay, setTaskDay] = useState(todayISO())
   const [trialDay, setTrialDay] = useState(addDays(1))
@@ -137,8 +138,24 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
           <span>{dm(p.paid_at.slice(0, 10))} · {p.plan_type === 'gift' ? `🎁 Подарок, ${p.lessons} зан.${p.note && p.note !== 'Подарок' ? ' · ' + p.note : ''}` : p.plan_type === 'count' ? `${p.lessons} зан.` : p.plan_type === 'single' && p.lessons > 1 ? `разовые ×${p.lessons}` : p.plan_type === 'event' && p.note ? p.note : PLAN[p.plan_type] || p.plan_type}{p.discount > 0 ? ` · скидка ${p.discount}%${p.discount_reason ? ' (' + p.discount_reason + ')' : ''}` : ''}{p.cancelled ? ' · отменена' : ''}</span>
           <span style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
             <span style={p.cancelled ? { textDecoration: 'line-through' } : {}}>{p.plan_type === 'gift' ? 'бесплатно' : `${money(p.amount)} · ${p.method === 'cash' ? 'касса' : 'EPOS'}`}</span>
-            {office && !p.cancelled && <button className="btn sm ghost" style={{ padding: '3px 8px' }} onClick={() => { setCancelId(p.id); setCancelWhy('') }}>Отменить</button>}
+            {office && !p.cancelled && <button className="btn sm ghost" style={{ padding: '3px 8px' }} onClick={() => { setCancelId(p.id); setCancelWhy(''); setFx(null) }}>Отменить</button>}
+            {office && !p.cancelled && p.plan_type !== 'gift' && p.plan_type !== 'opening' && <button className="btn sm ghost" style={{ padding: '3px 8px' }} onClick={() => { setFx({ id: p.id, type: p.plan_type, amount: String(Number(p.amount)), method: p.method, lessons: String(p.lessons ?? ''), why: '' }); setCancelId(null) }}>Исправить</button>}
           </span></div>) : <span className="meta">Нет</span>}</div>
+        {fx && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12, marginTop: 8 }}>
+          <label htmlFor="fxa">Сумма, BYN</label>
+          <input id="fxa" inputMode="decimal" value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value })} />
+          <div className="chips">{(['cash', 'epos'] as const).map((m) => <button key={m} className="chip" aria-pressed={fx.method === m} onClick={() => setFx({ ...fx, method: m })}>{m === 'cash' ? 'Касса' : 'EPOS'}</button>)}</div>
+          {(fx.type === 'count' || fx.type === 'single') && <><label htmlFor="fxn">Занятий</label><input id="fxn" inputMode="numeric" value={fx.lessons} onChange={(e) => setFx({ ...fx, lessons: e.target.value })} /></>}
+          <label htmlFor="fxw">Причина исправления</label>
+          <input id="fxw" value={fx.why} onChange={(e) => setFx({ ...fx, why: e.target.value })} placeholder="ошибся в сумме, не тот способ…" />
+          <p className="note">Дата оплаты не меняется. Остаток занятий и наличные пересчитаются. Если оплата не тому ребёнку, отмените её и внесите заново.</p>
+          <div className="acts"><button className="btn sm" onClick={async () => {
+            const a = parseFloat(fx.amount.replace(',', '.')), n = parseInt(fx.lessons, 10)
+            if (!(a > 0)) return toast('Введите сумму')
+            if (!fx.why.trim()) return toast('Укажите причину')
+            try { await rpc('fix_payment', { p_payment: fx.id, p_amount: a, p_method: fx.method, p_lessons: isNaN(n) ? null : n, p_reason: fx.why }); toast('Оплата исправлена'); setFx(null); reload() } catch (e: any) { toast(e.message) }
+          }}>Сохранить</button><button className="btn sm ghost" onClick={() => setFx(null)}>Закрыть</button></div>
+        </div>}
         {cancelId && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12, marginTop: 8 }}>
           <label htmlFor="cw">Причина отмены оплаты</label>
           <input id="cw" value={cancelWhy} onChange={(e) => setCancelWhy(e.target.value)} placeholder="ошибка, внесли не тому, возврат…" />
