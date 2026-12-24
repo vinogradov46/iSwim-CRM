@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { rpc, supabase, money, dm, hm, phonePretty, priceFor, PRICE, lw, type Me } from '../lib'
+import { rpc, supabase, money, dm, todayISO, hm, phonePretty, priceFor, PRICE, lw, type Me } from '../lib'
 import { useLoad, useDebounced, Loading, Err, Pill, Chips, toast, Sheet } from '../ui'
 import Indiv from './Indiv'
 import { parseEposPdf } from '../epos'
@@ -222,12 +222,20 @@ function CashSheet({ who, onClose, onDone }: { who: any; onClose: () => void; on
   const hist = useLoad(() => rpc<any[]>('cash_history', { p_coach: who.staff_id }), [])
   const [amt, setAmt] = useState(String(Number(who.on_hand) > 0 ? Number(who.on_hand) : ''))
   const [busy, setBusy] = useState(false)
+  const [date, setDate] = useState(todayISO())
   const on = Number(who.on_hand)
+  async function cancel(h: any) {
+    const reason = window.prompt(`Отменить сдачу ${money(h.amount)} BYN от ${dm(h.created_at.slice(0, 10))}? Напишите причину:`)
+    if (reason === null) return
+    if (!reason.trim()) return toast('Укажите причину отмены')
+    setBusy(true)
+    try { await rpc('cancel_handover', { p_id: h.id, p_reason: reason }); toast('Сдача отменена'); onDone() } catch (e: any) { toast(e.message); setBusy(false) }
+  }
   async function receive() {
     const v = parseFloat(amt.replace(',', '.'))
     if (!(v > 0) || v > on + 0.001) return toast(`Сумма от 0 до ${money(on)} BYN`)
     setBusy(true)
-    try { await rpc('office_receive_cash', { p_coach: who.staff_id, p_amount: v }); toast('Сдача записана'); onDone() } catch (e: any) { toast(e.message); setBusy(false) }
+    try { await rpc('office_receive_cash_on', { p_coach: who.staff_id, p_amount: v, p_date: date || null }); toast('Сдача записана'); onDone() } catch (e: any) { toast(e.message); setBusy(false) }
   }
   return (
     <Sheet onClose={onClose}>
@@ -235,13 +243,15 @@ function CashSheet({ who, onClose, onDone }: { who: any; onClose: () => void; on
       <p className="sub">На руках {money(on)} BYN{Number(who.pending) ? `, ещё ${money(who.pending)} BYN ждёт подтверждения` : ''}.</p>
       {on > 0 && <>
         <div><label htmlFor="rc">Сдал(а) сейчас, BYN</label><input id="rc" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} /></div>
+        <div><label htmlFor="rd">Дата сдачи</label><input id="rd" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <button className="btn" disabled={busy} onClick={receive}>Принял(а) наличные</button>
       </>}
       <h2>История сдач</h2>
       {!hist.data ? <Loading /> : <div className="list">{hist.data.length === 0 && <div className="row meta">Ещё не сдавал(а)</div>}
         {hist.data.map((h: any) => <div className="row" key={h.id}><span className="grow"><span className="name">{money(h.amount)} BYN</span><br />
           <span className="meta">{dm(h.created_at.slice(0, 10))}{h.confirmed_by_name ? ` · принял(а) ${h.confirmed_by_name}` : ''}</span></span>
-          <span className={`pill ${h.status === 'confirmed' ? 'p-ok' : 'p-warn'}`}>{h.status === 'confirmed' ? 'Получено' : 'Ждёт'}</span></div>)}</div>}
+          <span className={`pill ${h.status === 'confirmed' ? 'p-ok' : 'p-warn'}`}>{h.status === 'confirmed' ? 'Получено' : 'Ждёт'}</span>
+          <button className="btn ghost" style={{ width: 'auto', marginLeft: 8 }} disabled={busy} onClick={() => cancel(h)}>Отменить</button></div>)}</div>}
       <button className="btn ghost" onClick={onClose}>Закрыть</button>
     </Sheet>
   )

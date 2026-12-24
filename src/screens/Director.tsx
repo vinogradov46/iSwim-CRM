@@ -19,7 +19,7 @@ export function Salary() {
       {!data ? <Loading /> : <div className="list">{data.map((r) => (
         <div className="miss" key={r.staff_id}>
           <div style={{ display: 'flex', gap: 10 }}><span className="grow"><span className="name">{r.full_name}</span><br />
-            <span className="meta">{r.pay_type === 'percent' ? `${r.pay_pct}% от ${money(r.base_amount)} BYN оплат` : `${r.sessions_done} занятий${r.pay_rate ? ` × ${money(r.pay_rate)}` : ' · ставка не задана'}`}{r.indiv_done > 0 ? ` + ${r.indiv_done} индивид. = ${money(r.indiv_amount)} BYN${r.indiv_no_rate ? ` (${r.indiv_no_rate} без ставки)` : ''}` : ''}</span></span>
+            <span className="meta">{r.pay_type === 'percent' ? `${r.pay_pct}% от ${money(r.base_amount)} BYN оплат (годовые — по 1/12 в месяц)` : `${r.sessions_done} занятий${r.pay_rate ? ` × ${money(r.pay_rate)}` : ' · ставка не задана'}`}{r.indiv_done > 0 ? ` + ${r.indiv_done} индивид. = ${money(r.indiv_amount)} BYN${r.indiv_no_rate ? ` (${r.indiv_no_rate} без ставки)` : ''}` : ''}</span></span>
             <span className="big" style={{ fontSize: 18 }}>{r.salary != null ? money(r.salary) : '—'}</span></div>
           {r.pay_type !== 'percent' && <div style={{ display: 'flex', gap: 8 }}>
             <input inputMode="decimal" placeholder={r.pay_rate ? String(r.pay_rate) : 'ставка за занятие'} value={rates[r.staff_id] ?? ''} onChange={(e) => setRates({ ...rates, [r.staff_id]: e.target.value })} />
@@ -40,7 +40,7 @@ export function Journal() {
   }, [who])
   const name = (id: string | null) => (id ? staff.data?.find((s: any) => s.id === id)?.full_name : 'Система') || '…'
   const A: Record<string, string> = { attendance: 'Отметка', attendance_fix: 'Правка отметки (офис)', attendance_cleared: 'Отметка снята', payment: 'Оплата', payment_cancel: 'Отмена оплаты',
-    enroll: 'Запись', cash_handover: 'Сдал наличные', cash_confirmed: 'Получены наличные', sick_resolved: 'Пропуск по болезни', epos_import: 'Загрузка отчёта EPOS', expired: 'Сгорание остатка',
+    enroll: 'Запись', cash_handover: 'Сдал наличные', cash_confirmed: 'Получены наличные', cash_handover_cancel: 'Отмена сдачи кассы', payment_fix: 'Исправление оплаты', sick_resolved: 'Пропуск по болезни', epos_import: 'Загрузка отчёта EPOS', expired: 'Сгорание остатка',
     session_cancel: 'Отмена занятия', substitute: 'Замена', makeup: 'Отработка', pay_scheme: 'Ставка тренера', notes: 'Особенности', skill: 'Навык', task_done: 'Задача', trial_mark: 'Пробное',
     absence_refund: 'Пропуск: занятие возвращено', absence_credit: 'Пропуск: дана отработка', absence_kept: 'Пропуск: оставлено списанным', certificate: 'Справка',
     makeup_cancel: 'Отмена отработки', group_add: 'Новая группа', group_edit: 'Изменена группа', group_coach: 'Смена тренера группы', group_on: 'Группа открыта', group_off: 'Группа закрыта',
