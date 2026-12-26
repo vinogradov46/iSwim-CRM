@@ -9,7 +9,7 @@ import ChildCard from './ChildCard'
 type Sess = { session_id: string; branch: string; title: string; start_time: string; coach_name: string; substitute_name: string | null;
   status: string; cancel_reason: string | null; capacity: number; expected: number; marked: number; trials: number; can_mark: boolean; ended: boolean; present: number; auto_absent: number; coach_id: string; substitute_id: string | null }
 
-export default function Today({ me }: { me: Me }) {
+export default function Today({ me, onPay }: { me: Me; onPay: () => void }) {
   const [day, setDay] = useState(todayISO())
   const [open, setOpen] = useState<{ id: string; day: string } | null>(null)
   const [dayOff, setDayOff] = useState(false)
@@ -29,7 +29,7 @@ export default function Today({ me }: { me: Me }) {
   const late = (data || []).filter((s) => s.status === 'planned' && s.ended && s.expected > 0 && s.marked === 0)
   return (
     <div className={office && !isScoped(me.role) ? 'split' : 'col'}>
-      {office && !isScoped(me.role) && <section className="col"><Inbox data={inbox.data} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
+      {office && !isScoped(me.role) && <section className="col"><Inbox data={inbox.data} onPay={onPay} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
         {inbox.data && !inbox.data.sick?.length && !inbox.data.handovers?.length && !inbox.data.tasks?.length && !inbox.data.unmarked?.length && !inbox.data.incoming && !inbox.data.trials_open?.length && !inbox.data.debtors?.length && !inbox.data.ending?.length && <div className="okbox desk-only">Входящих дел нет</div>}</section>}
       <section className="col">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -178,8 +178,10 @@ function Debts({ title, hint, items, tone, onCard, reload }: { title: string; hi
   )
 }
 
-function Inbox({ data, reload, onOpen }: { data: any; reload: () => void; onOpen: (id: string, day: string) => void }) {
+function Inbox({ data, reload, onOpen, onPay }: { data: any; reload: () => void; onOpen: (id: string, day: string) => void; onPay: () => void }) {
   const [card, setCard] = useState<string | null>(null)
+  const [task, setTask] = useState<any | null>(null)
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   if (!data) return null
   async function act(fn: string, args: any, msg: string) {
     try { await rpc(fn, args); toast(msg); reload() } catch (e: any) { toast(e.message) }
@@ -187,10 +189,10 @@ function Inbox({ data, reload, onOpen }: { data: any; reload: () => void; onOpen
   return (
     <>
       <div className="stats">
-        <div className={`stat ${data.incoming ? 'hot' : ''}`}><b>{data.incoming}</b><small>оплат EPOS разобрать</small></div>
-        <div className={`stat ${data.handovers.length ? 'hot' : ''}`}><b>{data.handovers.length}</b><small>сдачи наличных</small></div>
-        <div className={`stat ${data.sick.length ? 'hot' : ''}`}><b>{data.sick.length}</b><small>пропусков разобрать</small></div>
-        <div className={`stat ${data.tasks.length ? 'hot' : ''}`}><b>{data.tasks.length}</b><small>задач</small></div>
+        <button className={`stat ${data.incoming ? 'hot' : ''}`} disabled={!data.incoming} onClick={onPay}><b>{data.incoming}</b><small>оплат EPOS разобрать</small></button>
+        <button className={`stat ${data.handovers.length ? 'hot' : ''}`} disabled={!data.handovers.length} onClick={() => jump('sec-cash')}><b>{data.handovers.length}</b><small>сдачи наличных</small></button>
+        <button className={`stat ${data.sick.length ? 'hot' : ''}`} disabled={!data.sick.length} onClick={() => jump('sec-sick')}><b>{data.sick.length}</b><small>пропусков разобрать</small></button>
+        <button className={`stat ${data.tasks.length ? 'hot' : ''}`} disabled={!data.tasks.length} onClick={() => jump('sec-tasks')}><b>{data.tasks.length}</b><small>задач</small></button>
       </div>
       {data.unmarked?.length > 0 && <>
         <h2>Не отмечены занятия · {data.unmarked.length}</h2>
@@ -202,21 +204,24 @@ function Inbox({ data, reload, onOpen }: { data: any; reload: () => void; onOpen
             <Pill c="p-bad">Отметить</Pill>
           </button>))}
         </div></>}
-      {data.sick.length > 0 && <Absences items={data.sick} reload={reload} onCard={setCard} />}
-      {data.handovers.length > 0 && <>
+      {data.sick.length > 0 && <div id="sec-sick" className="col"><Absences items={data.sick} reload={reload} onCard={setCard} /></div>}
+      {data.handovers.length > 0 && <div id="sec-cash" className="col">
         <h2>Тренеры сдают наличные</h2>
         <div className="list">{data.handovers.map((h: any) => (
           <div className="row" key={h.id}><span className="grow"><span className="name">{h.coach}</span><br /><span className="meta">{Number(h.amount)} BYN</span></span>
             <button className="btn sm okb" onClick={() => act('confirm_handover', { p_id: h.id }, 'Получение подтверждено')}>Получила</button></div>))}
-        </div></>}
-      {data.tasks.length > 0 && <>
+        </div></div>}
+      {data.tasks.length > 0 && <div id="sec-tasks" className="col">
         <h2>Задачи · {data.tasks.length}</h2>
         <div className="list">{data.tasks.map((t: any) => (
           <div className="miss" key={t.id}>
-            <button className="kidname" onClick={() => t.child_id && setCard(t.child_id)}><span className="name">{t.full_name || 'Задача'}</span><br /><span className="meta">{t.text}</span><br /><span className="meta phone">{phonePretty(t.phone)}</span></button>
-            <button className="btn sm ghost" onClick={() => act('complete_task', { p_task: t.id }, 'Задача закрыта')}>Готово</button>
+            <button className="kidname" onClick={() => setTask(t)}><span className="name">{t.full_name || 'Задача'}</span><br /><span className="meta">{t.text}</span><br /><span className="meta phone">{phonePretty(t.phone)}</span></button>
+            <span style={{ display: 'flex', gap: 6 }}>
+              <button className="btn sm" onClick={() => setTask(t)}>Решить</button>
+              <button className="btn sm ghost" onClick={() => act('complete_task', { p_task: t.id }, 'Задача закрыта')}>Готово</button>
+            </span>
           </div>))}
-        </div></>}
+        </div></div>}
       {data.auto_posted?.length > 0 && <>
         <h2>Разнесено автоматически · {data.auto_posted.length}</h2>
         <p className="sub">Оплаты, которые пришли из Telegram и сами провелись, потому что плательщик уже известен. Если что-то не так — отмените, оплата вернётся в очередь EPOS.</p>
@@ -246,8 +251,48 @@ function Inbox({ data, reload, onOpen }: { data: any; reload: () => void; onOpen
           {data.nodays > 0 && <div className="row"><span className="grow"><span className="name">Не указаны дни у {data.nodays} детей</span><br /><span className="meta">Дети → Группы → «Изменить» у группы → «Настроить дни». Без этого программа может поставить ложный пропуск.</span></span></div>}
           {data.no_tg?.length > 0 && <div className="row"><span className="grow"><span className="name">Telegram не подключён: {data.no_tg.length}</span><br /><span className="meta">{data.no_tg.join(', ')}. Им не приходят напоминания об отметках. Пусть нажмут «Telegram» вверху экрана.</span></span></div>}
         </div></>}
+      {task && !card && <TaskSheet t={task} sick={data.sick} onClose={() => setTask(null)} onCard={setCard} reload={reload} />}
       {card && <ChildCard id={card} onClose={() => { setCard(null); reload() }} />}
     </>
+  )
+}
+
+/** Задача целиком: что сделать, как связаться и кнопки, которыми она решается */
+function TaskSheet({ t, sick, onClose, onCard, reload }: { t: any; sick: any[]; onClose: () => void; onCard: (id: string) => void; reload: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const ph = phoneE164(t.phone || '')
+  const day = /^Разобрать пропуск (\d\d\.\d\d)/.exec(t.text)?.[1]
+  const miss = day ? sick.find((x) => x.child_id === t.child_id && dm(x.date) === day) : null
+  async function done(msg: string, mode?: string) {
+    setBusy(true)
+    try {
+      if (mode) await rpc('compensate_absence', { p_attendance: miss.attendance_id, p_mode: mode })
+      await rpc('complete_task', { p_task: t.id })
+      toast(msg); onClose()
+    } catch (e: any) { toast(e.message); setBusy(false) }
+    reload()
+  }
+  return (
+    <Sheet onClose={onClose}>
+      <h2>{t.full_name || 'Задача'}</h2>
+      <p>{t.text}</p>
+      <p className="sub">Срок: {dm(t.due)}{t.phone ? ` · ${phonePretty(t.phone)}` : ''}</p>
+      {ph && <div className="acts" style={{ flexWrap: 'wrap' }}>
+        <a className="btn sm ghost" href={`tel:${ph}`}>Позвонить</a>
+        <a className="btn sm ghost" href={`https://t.me/${ph}`} target="_blank" rel="noreferrer">Telegram</a>
+        <a className="btn sm ghost" href={`viber://chat?number=${encodeURIComponent(ph)}`}>Viber</a>
+      </div>}
+      {miss && <>
+        <span className="lbl">Решить пропуск {day} (задача закроется сама)</span>
+        <button className="btn okb" disabled={busy} onClick={() => done('Перенесено на следующий месяц', 'transfer')}>Справка → перенос</button>
+        <button className="btn okb" disabled={busy} onClick={() => done('Начислена отработка', 'credit')}>Отработка в другой день</button>
+        <button className="btn ghost" disabled={busy} onClick={() => done('Оставлено без возврата', 'kept')}>Без возврата</button>
+      </>}
+      {day && !miss && <div className="okbox">Этот пропуск уже разобран, осталось закрыть задачу.</div>}
+      {t.child_id && <button className="btn" onClick={() => onCard(t.child_id)}>Открыть карточку ребёнка</button>}
+      <button className="btn ghost" disabled={busy} onClick={() => done('Задача закрыта')}>Готово, закрыть задачу</button>
+      <button className="btn ghost" onClick={onClose}>Назад</button>
+    </Sheet>
   )
 }
 

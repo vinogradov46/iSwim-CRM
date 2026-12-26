@@ -50,7 +50,7 @@ export default function App() {
   if (me.must_change_password) return <div className="app"><NewPassword onDone={loadMe} /></div>
 
   const tabs = me.role === 'coach' && me.indiv_enabled ? [...TABS.coach.slice(0, 2), ['indiv', 'Индивидуальные'] as [string, string], ...TABS.coach.slice(2)] : TABS[me.role]
-  const body = tab === 'today' ? <Today me={me} /> : tab === 'kids' ? <Children me={me} /> : tab === 'groups' ? <Groups me={me} /> : tab === 'pay' ? <Payments me={me} />
+  const body = tab === 'today' ? <Today me={me} onPay={() => { setTab('pay'); window.scrollTo(0, 0) }} /> : tab === 'kids' ? <Children me={me} /> : tab === 'groups' ? <Groups me={me} /> : tab === 'pay' ? <Payments me={me} />
     : tab === 'control' ? <Control me={me} /> : tab === 'cash' ? <Cash me={me} /> : tab === 'stats' ? <Analytics /> : tab === 'salary' ? <Salary /> : tab === 'indiv' ? <Indiv me={me} /> : tab === 'parents' ? <Parents me={me} /> : <Staff />
   return (
     <>
