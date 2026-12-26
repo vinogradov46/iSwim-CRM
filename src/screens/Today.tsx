@@ -267,7 +267,7 @@ function TaskSheet({ t, sick, onClose, onCard, reload }: { t: any; sick: any[]; 
     setBusy(true)
     try {
       if (mode) await rpc('compensate_absence', { p_attendance: miss.attendance_id, p_mode: mode })
-      await rpc('complete_task', { p_task: t.id })
+      else await rpc('complete_task', { p_task: t.id }) // после решения пропуска база закрывает задачу сама
       toast(msg); onClose()
     } catch (e: any) { toast(e.message); setBusy(false) }
     reload()
