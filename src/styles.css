@@ -20,7 +20,10 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px
 header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .brand{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em}
 .brand span{color:var(--accent)}
-.brandlock{display:block;width:230px;max-width:100%;height:auto}
+.brandlock{display:block;width:200px;max-width:100%;height:auto}
+.topbar{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.topbar .brandlock{width:128px;flex:none}
+.topme{border:0;background:none;padding:2px 0;font:inherit;color:inherit;text-align:right;cursor:pointer;min-width:0;display:flex;flex-direction:column}
 .demo{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--warn);background:var(--warn-soft);padding:4px 8px;border-radius:6px;font-weight:600}
 .me{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .ava{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}

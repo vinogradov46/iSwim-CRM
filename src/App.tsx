@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, rpc, phoneE164, cleanError, type Me } from './lib'
-import { Toaster, Err, Loading } from './ui'
+import { Toaster, Err, Loading, Sheet } from './ui'
 import Today from './screens/Today'
 import Groups from './screens/Groups'
 import Children from './screens/Children'
@@ -12,7 +12,7 @@ import Staff from './screens/Staff'
 import Control from './screens/Control'
 import Indiv from './screens/Indiv'
 import Parents from './screens/Parents'
-import { TgButton } from './screens/Tg'
+import { TgButton, TgBlock } from './screens/Tg'
 
 const ROLE: Record<string, string> = { director: 'Директор', admin: 'Администратор', coach: 'Тренер', manager: 'Менеджер', branch_admin: 'Администратор филиала' }
 const TABS: Record<string, [string, string][]> = {
@@ -30,6 +30,7 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState('today')
+  const [menu, setMenu] = useState(false)
 
   async function loadMe() {
     try {
@@ -55,13 +56,17 @@ export default function App() {
   return (
     <>
       <div className="app">
-        <header><img className="brandlock" src="/brand.png" alt="iSwim CRM" /></header>
-        <div className="me mob-only">
-          <div className="ava">{me.full_name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</div>
-          <div className="grow"><div className="name">{me.full_name}</div><div className="meta">{ROLE[me.role]}</div></div>
-          <TgButton />
-          <button className="btn sm ghost" onClick={() => supabase.auth.signOut()}>Выйти</button>
-        </div>
+        <header className="topbar mob-only">
+          <img className="brandlock" src="/brand.png" alt="iSwim CRM" />
+          <button className="topme" onClick={() => setMenu(true)} aria-label="Меню: Telegram и выход">
+            <span className="name">{me.full_name}</span><span className="meta">{ROLE[me.role]} ▾</span>
+          </button>
+        </header>
+        {menu && <Sheet onClose={() => setMenu(false)}>
+          <h2>{me.full_name}</h2>
+          <TgBlock staffId={null} self />
+          <button className="btn ghost" onClick={() => { setMenu(false); supabase.auth.signOut() }}>Выйти</button>
+        </Sheet>}
         {body}
       </div>
       <nav className="tabs">
