@@ -55,7 +55,7 @@ export default function App() {
   return (
     <>
       <div className="app">
-        <header><span className="brandlock"><img src="/logo-mark.png" alt="iSwim" />CRM</span></header>
+        <header><img className="brandlock" src="/brand.png" alt="iSwim CRM" /></header>
         <div className="me mob-only">
           <div className="ava">{me.full_name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</div>
           <div className="grow"><div className="name">{me.full_name}</div><div className="meta">{ROLE[me.role]}</div></div>
@@ -65,7 +65,7 @@ export default function App() {
         {body}
       </div>
       <nav className="tabs">
-        <div className="side-brand"><span className="brandlock"><img src="/logo-mark.png" alt="iSwim" />CRM</span></div>
+        <div className="side-brand"><img className="brandlock" src="/brand.png" alt="iSwim CRM" /></div>
         <div className="side-me"><div className="name">{me.full_name}</div><div className="meta">{ROLE[me.role]}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><TgButton /><button className="btn sm ghost" onClick={() => supabase.auth.signOut()}>Выйти</button></div></div>
         <div className={`tabs-in${tabs.length > 6 ? ' scroll' : ''}`} style={tabs.length > 6 ? undefined : { gridTemplateColumns: tabs.map(([, l]) => `${Math.max(l.length, 5)}fr`).join(' '), fontSize: tabs.length > 5 ? 11 : undefined }}>
