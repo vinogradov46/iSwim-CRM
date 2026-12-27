@@ -17,8 +17,8 @@ export default defineConfig({
         background_color: '#eef4f8',
         theme_color: '#0a7cc4',
         icons: [
-          { src: '/app-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: '/icon-crm-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-crm-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       workbox: { maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/parent\//] },
