@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { rpc, supabase, hm, gshort, isScoped, type Me } from '../lib'
 import { useLoad, Loading, Err, Sheet, Pill, toast } from '../ui'
 import GroupJournal from './GroupJournal'
+import ChildCard from './ChildCard'
+import WaitList from './WaitList'
 
 type G = { id: string; branch_id: string; branch: string; title: string | null; pool: 'big' | 'small'; weekdays: number[]; start_time: string; duration_min: number
   capacity: number; coach_id: string | null; coach_name: string | null; active_kids: number; reserve_kids: number; active: boolean }
@@ -14,6 +16,8 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
   const { data, error, reload } = useLoad(() => rpc<G[]>('groups_overview'), [])
   const [edit, setEdit] = useState<G | 'new' | null>(null)
   const [jr, setJr] = useState<G | null>(null)
+  const [card, setCard] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
   const [branch, setBranch] = useState<string>('all')
   const todo = useLoad(() => (me.role === 'coach' || isScoped(me.role) ? Promise.resolve([] as { group_id: string; n: number }[]) : rpc<{ group_id: string; n: number }[]>('days_todo')), [])
   const todoN = new Map((todo.data || []).map((t) => [t.group_id, t.n]))
@@ -31,6 +35,8 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
         <button className="chip" aria-pressed={branch === 'all'} onClick={() => setBranch('all')}>Все</button>
         {branches.map(([id, n]) => <button key={id} className="chip" aria-pressed={branch === id} onClick={() => setBranch(id)}>{n}</button>)}
       </div>}
+      {office && <WaitList onCard={setCard} tick={tick} />}
+      {card && <ChildCard id={card} me={me} onClose={() => { setCard(null); setTick((n) => n + 1); reload() }} />}
       <Err e={error} />
       {!data ? <Loading /> : <div className="list">
         {list.length === 0 && <div className="row meta">Групп нет</div>}

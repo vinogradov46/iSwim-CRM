@@ -3,6 +3,7 @@ import { rpc, supabase, dm, hm, gshort, gname, money, phonePretty, phoneE164, ba
 import { Sheet, useLoad, Loading, Err, Pill, toast } from '../ui'
 import PaySheet from './PaySheet'
 import TrialDates from './TrialDates'
+import type { Wait } from './WaitList'
 import AttCalendar from './AttCalendar'
 
 const LEFT = ['Переезд', 'Дорого', 'Неудобное время', 'Не понравилось', 'Болезнь', 'Другое']
@@ -35,8 +36,9 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
   const [trN, setTrN] = useState('1')
   const [trWhy, setTrWhy] = useState('')
   const [ed, setEd] = useState<{ full_name: string; birth_date: string; parent_name: string; phone: string; phone2: string } | null>(null)
+  const waits = useLoad(async (): Promise<Wait[]> => (await rpc<Wait[]>('waitlist_list').catch(() => [] as Wait[])).filter((w) => w.child_id === id), [id])
   const sessions = useLoad(() => (mode === 'makeup' ? rpc<any[]>('sessions_on', { p_date: mkDay }) : Promise.resolve([])), [mode, mkDay])
-  const allGroups = useLoad(async (): Promise<any[]> => (mode === 'move' || mode === 'add_group' ? (await supabase.from('groups').select('id,title,start_time,capacity,branches(name)').eq('active', true).order('start_time')).data || [] : []), [mode])
+  const allGroups = useLoad(async (): Promise<any[]> => (mode === 'move' || mode === 'add_group' || mode === 'wait' ? (await supabase.from('groups').select('id,title,start_time,capacity,branches(name)').eq('active', true).order('start_time')).data || [] : []), [mode])
   const self = whoami.data?.[0]
   const penguin = !!data?.groups?.some((g: any) => String(g.title).startsWith('Центр Пингвин'))
   const slotsQ = useLoad(async (): Promise<any[]> => (penguin ? (await supabase.from('groups').select('id,title,weekdays,start_time,branches!inner(name)').eq('active', true).eq('branches.name', 'Центр Пингвин')).data || [] : []), [penguin])
@@ -186,6 +188,10 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
       </div>}
       {data.tasks.length > 0 && <div className="warnbox">{data.tasks.map((t: any) => <div key={t.id}>{dm(t.due)} · {t.text}</div>)}</div>}
 
+      {office && (waits.data || []).map((w) => <div className="okbox" key={w.id} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span className="grow">В очереди: {w.group_name} (с {dm(w.since)}){w.free > 0 ? ' — есть место' : ''}</span>
+        <button className="btn sm ghost" style={{ width: 'auto' }} onClick={async () => { try { await rpc('waitlist_remove', { p_id: w.id }); toast('Убран из очереди'); waits.reload() } catch (e: any) { toast(e.message) } }}>Убрать</button>
+      </div>)}
       {!gone && <button className="btn" onClick={() => setMode('pay')}>Внести оплату</button>}
       {office && <>
         <div className="acts">
@@ -205,6 +211,7 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
             {c.plan_kind === 'count' && c.lessons_left > 0 && data.siblings.length > 0 && <button className="btn sm ghost" onClick={() => { setTrTo(data.siblings[0].id); setTrN('1'); setTrWhy(''); setMode('transfer') }}>Перенести занятия брату/сестре</button>}
             <button className="btn sm ghost" onClick={() => setMode('add_group')}>Добавить группу</button>
             <button className="btn sm ghost" onClick={() => setMode('move')}>Перевести</button>
+            <button className="btn sm ghost" onClick={() => setMode('wait')}>В очередь в группу</button>
           </>}
           <button className="btn sm ghost" onClick={() => { setTaskText('Перезвонить'); setTaskDay(todayISO()); setMode('task') }}>Напоминание</button>
           <button className="btn sm ghost" onClick={() => { setEd({ full_name: c.full_name, birth_date: c.birth_date || '', parent_name: f.parent_name || '', phone: f.phone || '', phone2: f.phone2 || '' }); setMode('edit') }}>Данные</button>
@@ -277,6 +284,13 @@ export default function ChildCard({ id, onClose, me }: { id: string; onClose: ()
           <input placeholder="Найти группу: филиал или время" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="chips">{(allGroups.data || []).filter((g: any) => `${g.branches?.name} ${g.title} ${hm(g.start_time)}`.toLowerCase().includes(q.toLowerCase())).slice(0, 30).map((g: any) =>
             <button key={g.id} className="chip" onClick={() => act(mode, { group_id: g.id }, mode === 'move' ? 'Переведён' : 'Группа добавлена')}>{g.branches?.name} · {gname(g.title, g.start_time)}</button>)}</div>
+        </>}
+        {mode === 'wait' && <>
+          <p className="sub">В какую группу ждёт место:</p>
+          <input placeholder="Найти группу: филиал или время" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="chips">{(allGroups.data || []).filter((g: any) => `${g.branches?.name} ${g.title} ${hm(g.start_time)}`.toLowerCase().includes(q.toLowerCase())).slice(0, 30).map((g: any) =>
+            <button key={g.id} className="chip" onClick={async () => { try { await rpc('waitlist_add', { p_child: id, p_group: g.id }); toast('Записан в очередь'); setMode(null); waits.reload() } catch (e: any) { toast(e.message) } }}>{g.branches?.name} · {gname(g.title, g.start_time)}</button>)}</div>
+          <button className="btn sm ghost" onClick={() => setMode(null)}>Отмена</button>
         </>}
         {mode === 'makeup' && <div className="miss" style={{ border: '1px solid var(--line)', borderRadius: 12 }}>
           <div className="seg">

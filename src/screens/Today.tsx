@@ -5,6 +5,7 @@ const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:0
 import { useLoad, Loading, Err, Pill, Sheet, toast } from '../ui'
 import PaySheet from './PaySheet'
 import ChildCard from './ChildCard'
+import WaitList from './WaitList'
 
 type Sess = { session_id: string; branch: string; title: string; start_time: string; coach_name: string; substitute_name: string | null;
   status: string; cancel_reason: string | null; capacity: number; expected: number; marked: number; trials: number; can_mark: boolean; ended: boolean; present: number; auto_absent: number; coach_id: string; substitute_id: string | null }
@@ -181,6 +182,7 @@ function Debts({ title, hint, items, tone, onCard, reload }: { title: string; hi
 function Inbox({ data, reload, onOpen, onPay }: { data: any; reload: () => void; onOpen: (id: string, day: string) => void; onPay: () => void }) {
   const [card, setCard] = useState<string | null>(null)
   const [task, setTask] = useState<any | null>(null)
+  const [tick, setTick] = useState(0)
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   if (!data) return null
   async function act(fn: string, args: any, msg: string) {
@@ -222,6 +224,7 @@ function Inbox({ data, reload, onOpen, onPay }: { data: any; reload: () => void;
             </span>
           </div>))}
         </div></div>}
+      <WaitList onlyFree onCard={setCard} tick={tick} />
       {data.auto_posted?.length > 0 && <>
         <h2>Разнесено автоматически · {data.auto_posted.length}</h2>
         <p className="sub">Оплаты, которые пришли из Telegram и сами провелись, потому что плательщик уже известен. Если что-то не так — отмените, оплата вернётся в очередь EPOS.</p>
@@ -252,7 +255,7 @@ function Inbox({ data, reload, onOpen, onPay }: { data: any; reload: () => void;
           {data.no_tg?.length > 0 && <div className="row"><span className="grow"><span className="name">Telegram не подключён: {data.no_tg.length}</span><br /><span className="meta">{data.no_tg.join(', ')}. Им не приходят напоминания об отметках. Пусть нажмут «Telegram» вверху экрана.</span></span></div>}
         </div></>}
       {task && !card && <TaskSheet t={task} sick={data.sick} onClose={() => setTask(null)} onCard={setCard} reload={reload} />}
-      {card && <ChildCard id={card} onClose={() => { setCard(null); reload() }} />}
+      {card && <ChildCard id={card} onClose={() => { setCard(null); setTick((n) => n + 1); reload() }} />}
     </>
   )
 }
