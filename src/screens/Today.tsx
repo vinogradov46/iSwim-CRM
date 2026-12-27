@@ -161,7 +161,7 @@ function Debts({ title, hint, items, tone, onCard, reload }: { title: string; hi
   const recent = (d: any) => d.reminded && Date.now() - new Date(d.reminded).getTime() < 7 * 86400000
   return (
     <>
-      <h2>{title} · {items.length}</h2>
+      <h2>{title} <Pill c={tone}>{items.length}</Pill></h2>
       <p className="sub">{hint}</p>
       <div className="list">{list.map((d: any) => (
         <div className="miss" key={d.child_id}>
@@ -194,7 +194,7 @@ function Inbox({ data, reload, onOpen, onPay }: { data: any; reload: () => void;
         <button className={`stat ${data.incoming ? 'hot' : ''}`} disabled={!data.incoming} onClick={onPay}><b>{data.incoming}</b><small>оплат EPOS разобрать</small></button>
         <button className={`stat ${data.handovers.length ? 'hot' : ''}`} disabled={!data.handovers.length} onClick={() => jump('sec-cash')}><b>{data.handovers.length}</b><small>сдачи наличных</small></button>
         <button className={`stat ${data.sick.length ? 'hot' : ''}`} disabled={!data.sick.length} onClick={() => jump('sec-sick')}><b>{data.sick.length}</b><small>пропусков разобрать</small></button>
-        <button className={`stat ${data.tasks.length ? 'hot' : ''}`} disabled={!data.tasks.length} onClick={() => jump('sec-tasks')}><b>{data.tasks.length}</b><small>задач</small></button>
+        <button className={`stat ${data.tasks.some((t: any) => t.due < todayISO()) ? 'late' : data.tasks.length ? 'hot' : ''}`} disabled={!data.tasks.length} onClick={() => jump('sec-tasks')}><b>{data.tasks.length}</b><small>задач</small></button>
       </div>
       {data.unmarked?.length > 0 && <>
         <h2>Не отмечены занятия · {data.unmarked.length}</h2>

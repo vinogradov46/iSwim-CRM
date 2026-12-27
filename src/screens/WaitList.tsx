@@ -16,7 +16,7 @@ export default function WaitList({ onlyFree, onCard, tick }: { onlyFree?: boolea
     try { await rpc('waitlist_remove', { p_id: w.id }); toast('Убран из очереди'); reload() } catch (e: any) { toast(e.message) }
   }
   return (
-    <div className="col">
+    <div className={onlyFree ? 'col freebox' : 'col'}>
       <h2>{onlyFree ? 'Освободилось место' : 'Лист ожидания'} · {onlyFree ? groups.size : list.length}</h2>
       {onlyFree && <p className="sub">Позвоните первому в очереди и зачислите через его карточку («Перевести», «Добавить группу» или «Из резерва в группу»). После зачисления он уйдёт из очереди сам.</p>}
       <div className="list">{[...groups.values()].map((g) => (

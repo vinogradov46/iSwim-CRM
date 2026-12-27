@@ -49,7 +49,7 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
                 <span className="meta">{days(g.weekdays)} · {g.duration_min} мин · {g.branch === 'Центр Пингвин' ? '' : (g.pool === 'big' ? 'большая вода' : 'малая вода') + ' · '}{g.coach_name || 'без тренера'}</span>
                 {g.reserve_kids > 0 && <><br /><span className="meta">В резерве: {g.reserve_kids}</span></>}</button>
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                {!g.active ? <Pill c="p-mut">закрыта</Pill> : <Pill c={full ? 'p-bad' : 'p-ok'}>{g.active_kids}/{g.capacity}</Pill>}
+                {!g.active ? <Pill c="p-mut">закрыта</Pill> : <Pill c={full ? 'p-bad' : g.capacity - g.active_kids <= 2 ? 'p-warn' : 'p-ok'}>{g.active_kids}/{g.capacity}</Pill>}
                 {(todoN.get(g.id) || 0) > 0 && <Pill c="p-warn">дни: {todoN.get(g.id)}</Pill>}
                 {office && <button className="btn sm ghost" onClick={() => setEdit(g)}>Изменить</button>}
               </span>
