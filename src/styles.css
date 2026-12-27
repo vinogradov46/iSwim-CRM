@@ -20,9 +20,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px
 header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .brand{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em}
 .brand span{color:var(--accent)}
-.brandlock{display:flex;align-items:flex-end;gap:10px;font-family:var(--display);font-weight:700;font-size:34px;line-height:.78;color:var(--fg)}
+.brandlock{display:flex;align-items:flex-end;gap:10px;font-family:var(--display);font-weight:700;font-size:34px;line-height:.78;color:#009fe3}
 .brandlock img{display:block;width:130px;height:auto}
-.side-brand .brandlock{color:var(--fg);font-size:27px;gap:7px}
+.side-brand .brandlock{color:#009fe3;font-size:27px;gap:7px}
 .side-brand .brandlock img{width:100px}
 .demo{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--warn);background:var(--warn-soft);padding:4px 8px;border-radius:6px;font-weight:600}
 .me{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
