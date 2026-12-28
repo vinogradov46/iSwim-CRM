@@ -7,6 +7,7 @@ import PaySheet from './PaySheet'
 import ChildCard from './ChildCard'
 import WaitList from './WaitList'
 import MyTodo from './MyTodo'
+import AmoInbox from './AmoInbox'
 
 type Sess = { session_id: string; branch: string; title: string; start_time: string; coach_name: string; substitute_name: string | null;
   status: string; cancel_reason: string | null; capacity: number; expected: number; marked: number; trials: number; can_mark: boolean; ended: boolean; present: number; auto_absent: number; coach_id: string; substitute_id: string | null }
@@ -28,7 +29,7 @@ export default function Today({ me, onPay }: { me: Me; onPay: () => void }) {
   const late = (data || []).filter((s) => s.status === 'planned' && s.ended && s.expected > 0 && s.marked === 0)
   return (
     <div className={office && !isScoped(me.role) ? 'split' : 'col'}>
-      {office && !isScoped(me.role) && <section className="col"><Inbox data={inbox.data} onPay={onPay} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
+      {office && !isScoped(me.role) && <section className="col"><AmoInbox me={me} tick={inbox.data} /><Inbox data={inbox.data} onPay={onPay} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
         {inbox.data && !inbox.data.sick?.length && !inbox.data.handovers?.length && !inbox.data.tasks?.length && !inbox.data.unmarked?.length && !inbox.data.incoming && !inbox.data.trials_open?.length && !inbox.data.debtors?.length && !inbox.data.ending?.length && <div className="okbox desk-only">Входящих дел нет</div>}</section>}
       <section className="col">
       {(me.role === 'coach' || me.indiv_enabled) && <MyTodo me={me} onSession={(id, d) => setOpen({ id, day: d })} />}

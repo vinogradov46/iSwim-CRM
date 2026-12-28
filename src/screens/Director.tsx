@@ -40,7 +40,7 @@ export function Journal() {
   }, [who])
   const name = (id: string | null) => (id ? staff.data?.find((s: any) => s.id === id)?.full_name : 'Система') || '…'
   const A: Record<string, string> = { attendance: 'Отметка', attendance_fix: 'Правка отметки (офис)', attendance_cleared: 'Отметка снята', payment: 'Оплата', payment_cancel: 'Отмена оплаты',
-    enroll: 'Запись', cash_handover: 'Сдал наличные', cash_confirmed: 'Получены наличные', cash_handover_cancel: 'Отмена сдачи кассы', waitlist_add: 'Запись в очередь', waitlist_remove: 'Убран из очереди', payment_fix: 'Исправление оплаты', sick_resolved: 'Пропуск по болезни', epos_import: 'Загрузка отчёта EPOS', expired: 'Сгорание остатка',
+    enroll: 'Запись', cash_handover: 'Сдал наличные', cash_confirmed: 'Получены наличные', cash_handover_cancel: 'Отмена сдачи кассы', waitlist_add: 'Запись в очередь', amo_dismiss: 'Убрал заявку из amoCRM', waitlist_remove: 'Убран из очереди', payment_fix: 'Исправление оплаты', sick_resolved: 'Пропуск по болезни', epos_import: 'Загрузка отчёта EPOS', expired: 'Сгорание остатка',
     session_cancel: 'Отмена занятия', substitute: 'Замена', makeup: 'Отработка', pay_scheme: 'Ставка тренера', notes: 'Особенности', skill: 'Навык', task_done: 'Задача', trial_mark: 'Пробное',
     absence_refund: 'Пропуск: занятие возвращено', absence_credit: 'Пропуск: дана отработка', absence_kept: 'Пропуск: оставлено списанным', certificate: 'Справка',
     makeup_cancel: 'Отмена отработки', group_add: 'Новая группа', group_edit: 'Изменена группа', group_coach: 'Смена тренера группы', group_on: 'Группа открыта', group_off: 'Группа закрыта',

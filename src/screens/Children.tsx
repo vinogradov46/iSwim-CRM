@@ -5,6 +5,7 @@ import TrialDates from './TrialDates'
 import ChildCard from './ChildCard'
 import FixList from './FixList'
 import Groups from './Groups'
+import type { AmoLead } from './AmoInbox'
 
 const STATUS: [string, string][] = [['active', 'Занимаются'], ['trial', 'Пробные'], ['reserve', 'Резерв'], ['left', 'Ушли'], ['lost', 'Не дошли']]
 
@@ -51,13 +52,14 @@ export default function Children({ me }: { me: Me }) {
   )
 }
 
-function Enroll({ me, onClose }: { me: Me; onClose: (ok: boolean) => void }) {
+export function Enroll({ me, onClose, lead }: { me: Me; onClose: (ok: boolean) => void; lead?: AmoLead }) {
   const groups = useLoad(async () => (await supabase.from('groups').select('id,title,start_time,capacity,branch_id,branches(name)').eq('active', true).order('start_time')).data || [], [])
   const [mode, setMode] = useState<'trial' | 'group' | 'reserve'>('trial')
-  const [name, setName] = useState(''), [birth, setBirth] = useState(''), [parent, setParent] = useState(''), [phone, setPhone] = useState('+375 ')
-  const [branch, setBranch] = useState<string | null>(null), [gid, setGid] = useState<string | null>(null)
-  const [date, setDate] = useState(todayISO()), [src, setSrc] = useState('Instagram')
-  const [past, setPast] = useState(false), [pastDate, setPastDate] = useState('')
+  const [name, setName] = useState(lead?.child || ''), [birth, setBirth] = useState(''), [parent, setParent] = useState(lead?.parent || ''), [phone, setPhone] = useState(lead?.phone || '+375 ')
+  const [branch, setBranch] = useState<string | null>(lead?.branch_id || null), [gid, setGid] = useState<string | null>(null)
+  const leadDay = lead?.trial_at ? new Date(lead.trial_at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Minsk' }) : ''
+  const [date, setDate] = useState(leadDay >= todayISO() ? leadDay : todayISO()), [src, setSrc] = useState('Instagram')
+  const [past, setPast] = useState(!!leadDay && leadDay < todayISO()), [pastDate, setPastDate] = useState(leadDay && leadDay < todayISO() ? leadDay : '')
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false)
   const gs = (groups.data || []) as any[]
   const branches = [...new Map(gs.map((g) => [g.branch_id, g.branches?.name])).entries()]
@@ -76,6 +78,7 @@ function Enroll({ me, onClose }: { me: Me; onClose: (ok: boolean) => void }) {
         ? await rpc('enroll_past_trial', { p_parent_name: parent, p_phone: phonePretty(phone), p_child_name: name, p_birth: birth || null, p_group: gid, p_date: pastDate, p_source: src })
         : await rpc('enroll_child', { p_parent_name: parent, p_phone: phonePretty(phone), p_child_name: name, p_birth: birth || null, p_group: gid,
         p_mode: mode, p_trial_date: mode === 'trial' ? date : null, p_source: src })
+      if (lead) await rpc('amo_link', { p_lead: lead.lead_id, p_child: r.child_id })
       toast(r.family_existed ? 'Записано. Семья найдена по телефону' : r.possible_duplicate ? `Записано. Внимание: уже есть «${r.possible_duplicate}»` : 'Записано')
       onClose(true)
     } catch (e: any) { setErr(e.message); setBusy(false) }
@@ -83,6 +86,7 @@ function Enroll({ me, onClose }: { me: Me; onClose: (ok: boolean) => void }) {
   return (
     <Sheet onClose={() => onClose(false)}>
       <h2>Записать ребёнка</h2>
+      {lead && <p className="sub">Заявка из amoCRM{lead.age ? `, возраст: ${lead.age}` : ''}. Проверьте имя и выберите группу.</p>}
       <div className="seg">{([['trial', 'На пробное'], ['group', 'В группу'], ['reserve', 'В резерв']] as const).map(([v, l]) => <button key={v} className="chip" aria-pressed={mode === v} onClick={() => setMode(v)}>{l}</button>)}</div>
       <div><label htmlFor="n">Фамилия и имя ребёнка</label><input id="n" value={name} onChange={(e) => setName(e.target.value)} placeholder="Иванова Аня" /></div>
       <div><label htmlFor="b">Дата рождения</label><input id="b" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} /></div>
