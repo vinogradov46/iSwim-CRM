@@ -100,7 +100,7 @@ function Login({ onIn, error }: { onIn: () => void; error: string | null }) {
   }
   return (
     <form className="center" onSubmit={go}>
-      <div className="loginlogo">i<span>Swim</span> CRM</div>
+      <img className="loginlogo" src="/brand.png" alt="iSwim CRM" />
       <p className="sub" style={{ textAlign: 'center' }}>Вход для тренеров и администраторов</p>
       <div><label htmlFor="ph">Телефон</label><input id="ph" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
       <div><label htmlFor="pw">Пароль</label><input id="pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></div>

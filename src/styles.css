@@ -167,8 +167,7 @@ html,body{margin:0}
 .spin{color:var(--muted);text-align:center;padding:24px 0}
 .row .pill+button{margin-left:6px}
 input[type=file]{padding:8px}
-.loginlogo{font-family:var(--display);font-weight:700;font-size:32px;text-align:center}
-.loginlogo span{color:var(--accent)}
+.loginlogo{display:block;width:220px;max-width:100%;height:auto;margin:0 auto}
 
 /* ===== Компьютер: меню слева, широкое поле, карточки — панелью справа ===== */
 .side-brand,.side-me,.x,.desk-only{display:none}
@@ -179,6 +178,7 @@ input[type=file]{padding:8px}
   .app{max-width:none;margin:0 0 0 220px;padding:22px 32px 48px;gap:16px}
   .app>*:not(.scrim){width:100%;max-width:1240px}
   .app>header{display:none}
+  .app:has(>.center){margin:0 auto;max-width:460px;width:100%}
   .mob-only{display:none!important}
   .tabs-in{order:1}
   .tabs-in.scroll{display:grid;overflow:visible}
