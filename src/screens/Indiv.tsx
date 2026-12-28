@@ -3,7 +3,7 @@ import { rpc, supabase, money, dm, hm, todayISO, phonePretty, type Me } from '..
 import { useLoad, Loading, Err, Sheet, Pill, Chips, toast } from '../ui'
 import IndivWeek, { type Preset } from './IndivWeek'
 
-type L = { id: string; coach_id: string; coach_name: string; branch_id: string | null; branch: string | null; date: string; start_time: string | null
+export type L = { id: string; coach_id: string; coach_name: string; branch_id: string | null; branch: string | null; date: string; start_time: string | null
   duration_min: number; client_name: string; phone: string | null; price: number; cash: number; rate: number | null; note: string | null
   cancelled: boolean; cancel_reason: string | null; can_edit: boolean; planned: boolean }
 type Client = { client_name: string; phone: string | null; price: number; duration_min: number; branch_id: string | null }
@@ -63,7 +63,7 @@ export default function Indiv({ me }: { me: Me }) {
   )
 }
 
-function EditIndiv({ l, me, onClose, preset }: { l: L | null; me: Me; onClose: (ok: boolean) => void; preset?: Preset }) {
+export function EditIndiv({ l, me, onClose, preset }: { l: L | null; me: Me; onClose: (ok: boolean) => void; preset?: Preset }) {
   const clients = useLoad(() => (l || me.role !== 'coach' ? Promise.resolve([] as Client[]) : rpc<Client[]>('indiv_clients')), [])
   const branches = useLoad(async () => (await supabase.from('branches').select('id,name').eq('active', true).order('sort')).data || [], [])
   const [date, setDate] = useState(l?.date ?? preset?.date ?? todayISO())

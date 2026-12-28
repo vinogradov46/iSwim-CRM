@@ -6,6 +6,7 @@ import { useLoad, Loading, Err, Pill, Sheet, toast } from '../ui'
 import PaySheet from './PaySheet'
 import ChildCard from './ChildCard'
 import WaitList from './WaitList'
+import MyTodo from './MyTodo'
 
 type Sess = { session_id: string; branch: string; title: string; start_time: string; coach_name: string; substitute_name: string | null;
   status: string; cancel_reason: string | null; capacity: number; expected: number; marked: number; trials: number; can_mark: boolean; ended: boolean; present: number; auto_absent: number; coach_id: string; substitute_id: string | null }
@@ -17,22 +18,20 @@ export default function Today({ me, onPay }: { me: Me; onPay: () => void }) {
   const { data, error, reload } = useLoad(() => rpc<Sess[]>('sessions_on', { p_date: day }), [day])
   const office = me.role !== 'coach'
   const inbox = useLoad(() => (office && !isScoped(me.role) ? rpc<any>('office_inbox') : Promise.resolve(null)), [office])
-  const yday = addDays(todayISO(), -1)
   const week = useLoad(async () => {
     const days = Array.from({ length: 8 }, (_, i) => addDays(todayISO(), i))
     const res = await Promise.all(days.map((d) => rpc<Sess[]>('sessions_on', { p_date: d }).catch(() => [] as Sess[])))
     return days.map((d, i) => ({ d, n: res[i].filter((x) => x.status === 'planned').length }))
   }, [])
-  const prev = useLoad(() => (office ? Promise.resolve([] as Sess[]) : rpc<Sess[]>('sessions_on', { p_date: yday })), [office])
-  const prevOpen = (prev.data || []).filter((s) => s.status === 'planned' && s.can_mark && s.expected > 0 && s.marked === 0)
 
-  if (open) return <Session id={open.id} day={open.day} me={me} onBack={() => { setOpen(null); reload(); inbox.reload(); prev.reload() }} />
+  if (open) return <Session id={open.id} day={open.day} me={me} onBack={() => { setOpen(null); reload(); inbox.reload() }} />
   const late = (data || []).filter((s) => s.status === 'planned' && s.ended && s.expected > 0 && s.marked === 0)
   return (
     <div className={office && !isScoped(me.role) ? 'split' : 'col'}>
       {office && !isScoped(me.role) && <section className="col"><Inbox data={inbox.data} onPay={onPay} reload={() => { inbox.reload(); reload() }} onOpen={(id, d) => setOpen({ id, day: d })} />
         {inbox.data && !inbox.data.sick?.length && !inbox.data.handovers?.length && !inbox.data.tasks?.length && !inbox.data.unmarked?.length && !inbox.data.incoming && !inbox.data.trials_open?.length && !inbox.data.debtors?.length && !inbox.data.ending?.length && <div className="okbox desk-only">Входящих дел нет</div>}</section>}
       <section className="col">
+      {(me.role === 'coach' || me.indiv_enabled) && <MyTodo me={me} onSession={(id, d) => setOpen({ id, day: d })} />}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <h2 className="grow" style={{ textTransform: 'capitalize' }}>{dateRu(day)}</h2>
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} style={{ width: 'auto' }} aria-label="Дата" />
@@ -44,11 +43,6 @@ export default function Today({ me, onPay }: { me: Me; onPay: () => void }) {
       {office && (data || []).some((s) => s.status === 'planned') && <div className="acts"><button className="btn sm ghost" onClick={() => setDayOff(true)}>Отменить весь день…</button></div>}
       {dayOff && data && <CancelDay day={day} sessions={data} onClose={(ok) => { setDayOff(false); if (ok) { reload(); inbox.reload() } }} />}
       {office && late.length > 0 && <div className="warnbox">Не отмечено после занятия: {late.length}</div>}
-      {!office && day === todayISO() && prevOpen.length > 0 && <div className="warnbox">
-        <b>Вчера не отмечены занятия.</b> Можно доделать сегодня, завтра уже только через администратора.
-        <div className="list" style={{ marginTop: 8 }}>{prevOpen.map((s) => <button className="row" key={s.session_id} onClick={() => setOpen({ id: s.session_id, day: yday })}>
-          <span className="time">{hm(s.start_time)}</span><span className="grow"><span className="name">{s.branch} · {gshort(s.title)}</span><br /><span className="meta">никто не отмечен</span></span><Pill c="p-warn">Отметить</Pill></button>)}</div>
-      </div>}
       <Err e={error} />
       {!data ? <Loading /> : (
         <div className="list">
