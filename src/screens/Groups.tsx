@@ -46,7 +46,7 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
             <div className="row" key={g.id} style={g.active ? {} : { opacity: 0.55 }}>
               <button className="time" onClick={() => setJr(g)} aria-label="Журнал группы" style={{ background: 'none', border: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}>{hm(g.start_time)}</button>
               <button className="grow" onClick={() => setJr(g)} style={{ background: 'none', border: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', padding: 0 }}><span className="name">{g.branch} · {gshort(g.title) || days(g.weekdays)}</span><br />
-                <span className="meta">{days(g.weekdays)} · {g.duration_min} мин · {g.branch === 'Центр Пингвин' ? '' : (g.pool === 'big' ? 'большая вода' : 'малая вода') + ' · '}{g.coach_name || 'без тренера'}</span>
+                <span className="meta">{days(g.weekdays)} · {g.duration_min} мин · {/Пингвин/.test(g.branch) ? '' : (g.pool === 'big' ? 'большая вода' : 'малая вода') + ' · '}{g.coach_name || 'без тренера'}</span>
                 {g.reserve_kids > 0 && <><br /><span className="meta">В резерве: {g.reserve_kids}</span></>}</button>
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                 {!g.active ? <Pill c="p-mut">закрыта</Pill> : <Pill c={full ? 'p-bad' : g.capacity - g.active_kids <= 2 ? 'p-warn' : 'p-ok'}>{g.active_kids}/{g.capacity}</Pill>}
@@ -70,7 +70,7 @@ function EditGroup({ g, me, onClose }: { g: G | null; me: Me; onClose: (ok: bool
   const coaches = useLoad(() => rpc<any[]>('staff_directory'), [])
   const [branch, setBranch] = useState(g?.branch_id ?? '')
   const [title, setTitle] = useState(g?.title ?? '')
-  const penguin = (branches.data || []).find((b: any) => b.id === branch)?.name === 'Центр Пингвин'
+  const penguin = (branches.data || []).find((b: any) => b.id === branch)?.name?.includes('Пингвин')
   const [pool, setPool] = useState<'big' | 'small'>(g?.pool ?? 'big')
   const [wd, setWd] = useState<number[]>(g?.weekdays ?? [])
   const [start, setStart] = useState(g ? hm(g.start_time) : '18:00')

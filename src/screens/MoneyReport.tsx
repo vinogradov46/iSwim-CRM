@@ -9,7 +9,7 @@ type Hand = { coach: string; sum: number; n: number; branches: string }
 type R = { from: string; to: string; rows: Row[]; prev: number; prev_from: string; prev_to: string; handovers: Hand[] }
 type Br = { id: string; name: string }
 
-const PENGUIN = 'Центр Пингвин'
+const PENGUIN = /Пингвин/
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const parse = (s: string) => new Date(s + 'T12:00:00')
@@ -40,7 +40,7 @@ export default function MoneyReport({ onChild }: { onChild: (id: string) => void
 
   const brs = useLoad(async () => ((await supabase.from('branches').select('id,name').eq('active', true).order('sort')).data || []) as Br[], [])
   const branches = brs.data || []
-  const offIds = useMemo(() => off ?? branches.filter((b) => b.name === PENGUIN).map((b) => b.id), [off, branches])
+  const offIds = useMemo(() => off ?? branches.filter((b) => PENGUIN.test(b.name)).map((b) => b.id), [off, branches])
   const picked = branches.filter((b) => !offIds.includes(b.id)).map((b) => b.id)
   const allOn = branches.length > 0 && picked.length === branches.length
   const valid = !!from && !!to && to >= from
