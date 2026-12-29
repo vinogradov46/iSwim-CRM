@@ -51,7 +51,7 @@ export default function Indiv({ me }: { me: Me }) {
           <button className="row" key={x.id} disabled={!x.can_edit} onClick={() => setEdit(x)} style={x.cancelled ? { opacity: 0.5 } : {}}>
             <span className="time">{dm(x.date)}</span>
             <span className="grow"><span className="name">{x.client_name}</span><br />
-              <span className="meta">{[x.start_time && hm(x.start_time), `${x.duration_min} мин`, x.branch, office && x.coach_name, x.cancelled && `удалено: ${x.cancel_reason}`, x.note].filter(Boolean).join(' · ')}</span></span>
+              <span className="meta">{[x.start_time && hm(x.start_time), x.client_name.includes(' + ') && 'сплит', `${x.duration_min} мин`, x.branch, office && x.coach_name, x.cancelled && `удалено: ${x.cancel_reason}`, x.note].filter(Boolean).join(' · ')}</span></span>
             {x.cancelled ? <Pill c="p-mut">удалено</Pill> : x.planned ? <Pill c={x.date < todayISO() ? 'p-warn' : 'p-acc'}>{x.date < todayISO() ? 'не подтверждено' : 'запись'}</Pill> : Number(x.cash) < Number(x.price) ? <Pill c="p-bad">долг {money(x.price)}</Pill> : <Pill c="p-ok">{money(x.price)} BYN</Pill>}
           </button>))}
       </div>}
@@ -69,7 +69,10 @@ export function EditIndiv({ l, me, onClose, preset }: { l: L | null; me: Me; onC
   const [date, setDate] = useState(l?.date ?? preset?.date ?? todayISO())
   const [time, setTime] = useState(l?.start_time ? hm(l.start_time) : preset?.time ?? '')
   const [branch, setBranch] = useState<string | null>(l?.branch_id ?? null)
-  const [client, setClient] = useState(l?.client_name ?? '')
+  // сплит — одна запись на двоих: имена хранятся в client_name через « + », цена и оплата общие
+  const [split, setSplit] = useState(!!l?.client_name.includes(' + '))
+  const [client, setClient] = useState(l?.client_name.split(' + ')[0] ?? '')
+  const [client2, setClient2] = useState(l?.client_name.split(' + ').slice(1).join(' + ') ?? '')
   const [phone, setPhone] = useState(l?.phone ?? '')
   const [dur, setDur] = useState(String(l?.duration_min ?? 45))
   const [price, setPrice] = useState(l ? String(l.price) : '')
@@ -83,18 +86,19 @@ export function EditIndiv({ l, me, onClose, preset }: { l: L | null; me: Me; onC
   const coachList = useLoad(() => (office ? rpc<{ id: string; full_name: string }[]>('indiv_coaches') : Promise.resolve([])), [])
   const [coachSel, setCoachSel] = useState<string | null>(l?.coach_id ?? preset?.coach ?? null)
   const [plan, setPlan] = useState<boolean>(l ? l.planned : office && !(preset && preset.date < todayISO()))
-  const pick = (c: Client) => { setClient(c.client_name); setPhone(c.phone ?? ''); setPrice(String(c.price)); setDur(String(c.duration_min)); if (c.branch_id) setBranch(c.branch_id) }
+  const pick = (c: Client) => { const [a, ...b] = c.client_name.split(' + '); setSplit(b.length > 0); setClient(a); setClient2(b.join(' + ')); setPhone(c.phone ?? ''); setPrice(String(c.price)); setDur(String(c.duration_min)); if (c.branch_id) setBranch(c.branch_id) }
   const minDate = plan ? todayISO() : me.role === 'coach' ? new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10) : undefined
   const notYet = !office && !!l?.planned && date > todayISO()
   async function save() {
     const p = parseFloat(price.replace(',', '.'))
     if (!client.trim()) return setErr('Укажите, с кем было занятие')
+    if (split && !client2.trim()) return setErr('Укажите второго ребёнка')
     if (!(p >= 0)) return setErr('Укажите цену занятия')
     if (office && !coachSel) return setErr('Выберите тренера')
     if (notYet) return setErr('Занятие ещё не прошло')
     setBusy(true); setErr(null)
     try {
-      await rpc('indiv_save', { p_id: l?.id ?? null, p_date: date, p_time: time || null, p_branch: branch, p_client: client, p_phone: phone || null,
+      await rpc('indiv_save', { p_id: l?.id ?? null, p_date: date, p_time: time || null, p_branch: branch, p_client: split ? `${client.trim()} + ${client2.trim()}` : client, p_phone: phone || null,
         p_duration: parseInt(dur, 10) || 45, p_price: p, p_paid: paid, p_note: note || null, p_coach: office ? coachSel : null, p_planned: plan })
       toast(plan ? 'Записано' : l ? 'Сохранено' : paid && p > 0 ? `Занятие внесено, ${money(p)} BYN в кассе` : 'Занятие внесено'); onClose(true)
     } catch (e: any) { setErr(e.message); setBusy(false) }
@@ -116,7 +120,11 @@ export function EditIndiv({ l, me, onClose, preset }: { l: L | null; me: Me; onC
       {notYet && <div className="note">Занятие запланировано на {dm(date)}. Подтвердить можно после него.</div>}
       {!!clients.data?.length && !client && <div><span className="lbl">Недавние клиенты</span><div className="chips">
         {clients.data.slice(0, 12).map((c) => <button key={c.client_name} className="chip" onClick={() => pick(c)}>{c.client_name}</button>)}</div></div>}
-      <div><label htmlFor="ic">С кем занятие (ребёнок или взрослый)</label><input id="ic" value={client} onChange={(e) => setClient(e.target.value)} placeholder="Фамилия Имя" /></div>
+      <div><span className="lbl">Формат</span><div className="chips">
+        <button className="chip" aria-pressed={!split} onClick={() => setSplit(false)}>Один</button>
+        <button className="chip" aria-pressed={split} onClick={() => setSplit(true)}>Сплит (двое)</button></div></div>
+      <div><label htmlFor="ic">{split ? 'Первый ребёнок' : 'С кем занятие (ребёнок или взрослый)'}</label><input id="ic" value={client} onChange={(e) => setClient(e.target.value)} placeholder="Фамилия Имя" /></div>
+      {split && <div><label htmlFor="ic2">Второй ребёнок</label><input id="ic2" value={client2} onChange={(e) => setClient2(e.target.value)} placeholder="Фамилия Имя" /></div>}
       <div><label htmlFor="ip">Телефон (необязательно)</label><input id="ip" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+375 …" />
         {phone && phonePretty(phone) !== phone && <span className="meta">{phonePretty(phone)}</span>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 8 }}>
@@ -124,7 +132,7 @@ export function EditIndiv({ l, me, onClose, preset }: { l: L | null; me: Me; onC
         <div><label htmlFor="it">Время</label><input id="it" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <div><label htmlFor="iv">Цена, BYN</label><input id="iv" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" /></div>
+        <div><label htmlFor="iv">{split ? 'Цена за двоих, BYN' : 'Цена, BYN'}</label><input id="iv" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0" /></div>
         <div><label htmlFor="iu">Минут</label><input id="iu" inputMode="numeric" value={dur} onChange={(e) => setDur(e.target.value)} /></div>
       </div>
       <div><span className="lbl">Где</span><div className="chips">
