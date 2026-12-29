@@ -11,19 +11,19 @@ const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const days = (w: number[]) => w.map((d) => DAYS[d - 1]).join('/')
 
 /** Группы: вместимость, расписание, новые группы. Офис. */
-export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) {
+export default function Groups({ me, onBack, initial }: { me: Me; onBack?: () => void; initial?: string | null }) {
   const office = me.role !== 'coach'
   const { data, error, reload } = useLoad(() => rpc<G[]>('groups_overview'), [])
   const [edit, setEdit] = useState<G | 'new' | null>(null)
   const [jr, setJr] = useState<G | null>(null)
   const [card, setCard] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
-  const [branch, setBranch] = useState<string>('all')
+  const [branch, setBranch] = useState<string>(initial ?? 'all') // название филиала
   const todo = useLoad(() => (me.role === 'coach' || isScoped(me.role) ? Promise.resolve([] as { group_id: string; n: number }[]) : rpc<{ group_id: string; n: number }[]>('days_todo')), [])
   const todoN = new Map((todo.data || []).map((t) => [t.group_id, t.n]))
   const todoAll = [...todoN.values()].reduce((a, b) => a + b, 0)
-  const list = (data || []).filter((g) => branch === 'all' || g.branch_id === branch)
-  const branches = [...new Map((data || []).map((g) => [g.branch_id, g.branch])).entries()]
+  const list = (data || []).filter((g) => branch === 'all' || g.branch === branch)
+  const branches = [...new Set([...(data || []).map((g) => g.branch), ...(branch === 'all' ? [] : [branch])])]
   if (jr) return <GroupJournal g={jr} me={me} onBack={() => setJr(null)} />
   return (
     <>
@@ -33,7 +33,7 @@ export default function Groups({ me, onBack }: { me: Me; onBack?: () => void }) 
       {office && todoAll > 0 && <div className="warnbox">Не указаны дни у {todoAll} детей в группах с несколькими днями. Пока дни не указаны, программа считает, что ребёнок ходит на все занятия, и ночью может поставить ложный пропуск. Откройте группу с пометкой «дни: N» и отметьте, кто когда ходит.</div>}
       {branches.length > 1 && <div className="chips">
         <button className="chip" aria-pressed={branch === 'all'} onClick={() => setBranch('all')}>Все</button>
-        {branches.map(([id, n]) => <button key={id} className="chip" aria-pressed={branch === id} onClick={() => setBranch(id)}>{n}</button>)}
+        {branches.map((n) => <button key={n} className="chip" aria-pressed={branch === n} onClick={() => setBranch(n)}>{n}</button>)}
       </div>}
       {office && <WaitList onCard={setCard} tick={tick} />}
       {card && <ChildCard id={card} me={me} onClose={() => { setCard(null); setTick((n) => n + 1); reload() }} />}

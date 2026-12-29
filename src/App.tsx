@@ -25,12 +25,22 @@ const TABS: Record<string, [string, string][]> = {
 /** Вход по телефону: в Supabase это e-mail вида 375291234567@staff.iswim.by */
 const staffEmail = (e164: string) => `${e164.slice(1)}@staff.iswim.by`
 
+/** Прямые ссылки на группы: crm.iswim.by/#groups/penguin и #groups/gym */
+const DEEP: Record<string, string> = { '#groups/penguin': 'Центр Пингвин', '#groups/gym': 'Пингвин Гимнастика' }
+
 export default function App() {
   const [ready, setReady] = useState(false)
   const [me, setMe] = useState<Me | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState('today')
+  const [deep, setDeep] = useState<string | null>(() => DEEP[window.location.hash] ?? null)
+  const [tab, setTab] = useState(() => (DEEP[window.location.hash] ? 'groups' : 'today'))
   const [menu, setMenu] = useState(false)
+
+  useEffect(() => {
+    const go = () => { const b = DEEP[window.location.hash]; if (b) { setDeep(b); setTab('groups') } }
+    window.addEventListener('hashchange', go)
+    return () => window.removeEventListener('hashchange', go)
+  }, [])
 
   async function loadMe() {
     try {
@@ -51,7 +61,7 @@ export default function App() {
   if (me.must_change_password) return <div className="app"><NewPassword onDone={loadMe} /></div>
 
   const tabs = me.role === 'coach' && me.indiv_enabled ? [...TABS.coach.slice(0, 2), ['indiv', 'Индивидуальные'] as [string, string], ...TABS.coach.slice(2)] : TABS[me.role]
-  const body = tab === 'today' ? <Today me={me} onPay={() => { setTab('pay'); window.scrollTo(0, 0) }} /> : tab === 'kids' ? <Children me={me} /> : tab === 'groups' ? <Groups me={me} /> : tab === 'pay' ? <Payments me={me} />
+  const body = tab === 'today' ? <Today me={me} onPay={() => { setTab('pay'); window.scrollTo(0, 0) }} /> : tab === 'kids' ? <Children me={me} /> : tab === 'groups' ? <Groups key={deep ?? ''} me={me} initial={deep} /> : tab === 'pay' ? <Payments me={me} />
     : tab === 'control' ? <Control me={me} /> : tab === 'cash' ? <Cash me={me} /> : tab === 'stats' ? <Analytics /> : tab === 'salary' ? <Salary /> : tab === 'indiv' ? <Indiv me={me} /> : tab === 'parents' ? <Parents me={me} /> : <Staff />
   return (
     <>
@@ -75,7 +85,7 @@ export default function App() {
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><TgButton /><button className="btn sm ghost" onClick={() => supabase.auth.signOut()}>Выйти</button></div></div>
         <div className={`tabs-in${tabs.length > 6 ? ' scroll' : ''}`} style={tabs.length > 6 ? undefined : { gridTemplateColumns: tabs.map(([, l]) => `${Math.max(l.length, 5)}fr`).join(' '), fontSize: tabs.length > 5 ? 11 : undefined }}>
           {tabs.map(([id, l]) => (
-            <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={(e) => { setTab(id); window.scrollTo(0, 0); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }}>{l}</button>
+            <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={(e) => { setDeep(null); if (window.location.hash) window.history.replaceState(null, '', window.location.pathname); setTab(id); window.scrollTo(0, 0); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }}>{l}</button>
           ))}
         </div>
       </nav>
