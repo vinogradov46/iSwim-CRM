@@ -25,8 +25,8 @@ const TABS: Record<string, [string, string][]> = {
 /** Вход по телефону: в Supabase это e-mail вида 375291234567@staff.iswim.by */
 const staffEmail = (e164: string) => `${e164.slice(1)}@staff.iswim.by`
 
-/** Прямые ссылки на группы: crm.iswim.by/#groups/penguin и #groups/gym */
-const DEEP: Record<string, string> = { '#groups/penguin': 'Центр Пингвин', '#groups/gym': 'Пингвин Гимнастика' }
+/** Прямые ссылки на группы: crm.iswim.by/#groups/penguin, #groups/gym и #groups/camp */
+const DEEP: Record<string, string> = { '#groups/penguin': 'Центр Пингвин', '#groups/gym': 'Пингвин Гимнастика', '#groups/camp': 'Зимний лагерь Пингвин' }
 
 export default function App() {
   const [ready, setReady] = useState(false)
