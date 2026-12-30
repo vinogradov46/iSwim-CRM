@@ -60,15 +60,18 @@ export default function Groups({ me, onBack, initial }: { me: Me; onBack?: () =>
         <p className="note">Нажмите на группу — откроется журнал: список детей, посещения по датам и оплата. Кнопка «Изменить» — расписание, вместимость, дни детей.</p>
         <p className="note">Если группа заполнена (красная), нового ребёнка туда не записать — только в резерв. Чтобы добавить места, откройте группу и увеличьте вместимость.</p>
       </> : <p className="note">Нажмите на группу — откроется журнал за месяц: все дети, как они ходят по датам и сколько занятий осталось. Число рядом с группой — сколько детей занимается из мест.</p>}
-      {edit && <EditGroup g={edit === 'new' ? null : edit} me={me} onClose={(ok) => { setEdit(null); todo.reload(); if (ok) reload() }} />}
+      {edit && <EditGroup g={edit === 'new' ? null : edit} me={me} preset={branch === 'all' ? null : branch} onClose={(ok) => { setEdit(null); todo.reload(); if (ok) reload() }} />}
     </>
   )
 }
 
-function EditGroup({ g, me, onClose }: { g: G | null; me: Me; onClose: (ok: boolean) => void }) {
+function EditGroup({ g, me, preset, onClose }: { g: G | null; me: Me; preset: string | null; onClose: (ok: boolean) => void }) {
   const branches = useLoad(async () => (await supabase.from('branches').select('id,name').eq('active', true).order('sort')).data || [], [])
   const coaches = useLoad(() => rpc<any[]>('staff_directory'), [])
-  const [branch, setBranch] = useState(g?.branch_id ?? '')
+  const [picked, setBranch] = useState(g?.branch_id ?? '')
+  // администратору филиала доступны только разделы Пингвина
+  const options: any[] = (branches.data || []).filter((b: any) => !isScoped(me.role) || /Пингвин/.test(b.name))
+  const branch = picked || options.find((b) => b.name === preset)?.id || ''
   const [title, setTitle] = useState(g?.title ?? '')
   const penguin = (branches.data || []).find((b: any) => b.id === branch)?.name?.includes('Пингвин')
   const [pool, setPool] = useState<'big' | 'small'>(g?.pool ?? 'big')
@@ -82,6 +85,7 @@ function EditGroup({ g, me, onClose }: { g: G | null; me: Me; onClose: (ok: bool
   const [sure, setSure] = useState(false)
   const director = me.role === 'director'
   async function save() {
+    if (!branch) return setErr('Выберите филиал (кнопки вверху формы)')
     setBusy(true); setErr(null)
     try {
       await rpc('group_save', { p_id: g?.id ?? null, p_branch: branch || null, p_title: title, p_pool: pool, p_weekdays: wd, p_start: start,
@@ -97,7 +101,7 @@ function EditGroup({ g, me, onClose }: { g: G | null; me: Me; onClose: (ok: bool
     <Sheet onClose={() => onClose(false)}>
       <h2>{g ? 'Группа' : 'Новая группа'}</h2>
       {g && <p className="sub">Сейчас занимаются {g.active_kids}{g.reserve_kids ? `, в резерве ${g.reserve_kids}` : ''}</p>}
-      <div><span className="lbl">Филиал</span><div className="chips">{(branches.data || []).map((b: any) => <button key={b.id} className="chip" aria-pressed={branch === b.id} onClick={() => setBranch(b.id)}>{b.name}</button>)}</div></div>
+      <div><span className="lbl">Филиал</span><div className="chips">{options.map((b: any) => <button key={b.id} className="chip" aria-pressed={branch === b.id} onClick={() => setBranch(b.id)}>{b.name}</button>)}</div></div>
       <div><label htmlFor="gt">Название (как в журнале)</label><input id="gt" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="БВ Пн/Чт 18:30" /></div>
       {!penguin && <div><span className="lbl">Бассейн</span><div className="chips">
         <button className="chip" aria-pressed={pool === 'big'} onClick={() => setPool('big')}>Большая вода</button>
