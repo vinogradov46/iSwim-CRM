@@ -81,7 +81,7 @@ export default function PaySheet({ childId, me, onClose, incoming, plan: initPla
         <span className="lbl">{plan === 'annual' ? 'Занятий в месяц' : 'Сколько занятий'}</span>
         <div className="stepper"><button onClick={() => n > 1 && upd(plan, n - 1, disc)} aria-label="Меньше">−</button><output>{n} {lw(n)}</output><button onClick={() => n < 40 && upd(plan, n + 1, disc)} aria-label="Больше">+</button></div>
         <div className="chips" style={{ marginTop: 8 }}>{(plan === 'annual' ? [1, 2, 4, 8] : plan === 'single' ? [1, 2, 3, 4] : plan === 'gift' ? [2, 4, 6, 8, 10, 12] : [4, 5, 6, 7, 8, 9, 10, 12, 16]).map((k) => <button key={k} className="chip" aria-pressed={n === k} onClick={() => upd(plan, k, disc)}>{k}</button>)}</div>
-        <p className="sub" style={{ marginTop: 6 }}>{plan === 'single' ? 'Разовые занятия по 45 BYN, без скидки за количество. Действуют 30 дней' : plan === 'annual' ? 'Занятия начисляются 1 числа каждого месяца. Неиспользованные за месяц сгорают' : 'Абонемент действует 30 дней. Оплата с 25-го числа: до конца следующего месяца'}</p>
+        <p className="sub" style={{ marginTop: 6 }}>{plan === 'single' ? 'Разовые занятия по 45 BYN, без скидки за количество. Действуют 30 дней' : plan === 'annual' ? 'Занятия начисляются 1 числа каждого месяца. Неиспользованные за месяц сгорают' : 'Абонемент действует 30 дней. Оплата с 21-го числа: до конца следующего месяца'}</p>
       </div>}
       {office && canDisc(plan) && <div><span className="lbl">Скидка</span>
         <div className="chips">{DISCOUNTS.map((d) => <button key={d} className="chip" aria-pressed={disc === d} onClick={() => upd(plan, n, d)}>{d ? `${d}%` : 'Без скидки'}</button>)}</div>
